@@ -308,8 +308,14 @@ textarea {
 
 code,
 kbd,
+optgroup,
+option,
 pre,
 samp {
+  font-family: inherit;
+}
+
+::file-selector-button {
   font-family: inherit;
 }
 
