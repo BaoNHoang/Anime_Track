@@ -35,16 +35,26 @@ test("profile counts open matching library filters", async ({ page }) => {
   } }));
   await page.route("**/api/library/summary", (route) => route.fulfill({ json: { summary: {
     stats: { total: 2, watching: 1, completed: 1, episodesWatched: 3, daysWatched: 0.05 },
+    statusCounts: { completed: 1, plan_to_watch: 0 },
     recentItems: items, favoriteGenres: [], airingItems: []
   } } }));
-  await page.route("**/api/library?*", (route) => route.fulfill({ json: { items, total: 2 } }));
+  let releaseLibrary!: () => void;
+  const libraryPending = new Promise<void>((resolve) => { releaseLibrary = resolve; });
+  await page.route("**/api/library?*", async (route) => {
+    await libraryPending;
+    await route.fulfill({ json: { items, total: 2 } });
+  });
   await page.route("**/api/library", (route) => route.fulfill({ json: {} }));
 
   await page.goto("/profile", { waitUntil: "domcontentloaded" });
   const summary = page.getByRole("region", { name: "Library summary" });
-  await expect(summary.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "1 of 2 anime completed");
-  await expect(summary).toContainText("1 / 2 completed");
-  await expect(summary).toContainText("50%");
+  try {
+    await expect(summary.getByRole("progressbar")).toHaveAttribute("aria-valuetext", "1 of 2 anime completed");
+    await expect(summary).toContainText("1 / 2 completed");
+    await expect(summary).toContainText("50%");
+  } finally {
+    releaseLibrary();
+  }
   await expect(page.getByRole("heading", { name: "Recently updated" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "New episodes" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Airing next" })).toHaveCount(0);
@@ -115,6 +125,7 @@ test("profile shows only new episodes for current-season shows being watched", a
   } } }));
   await page.route("**/api/library/summary", (route) => route.fulfill({ json: { summary: {
     stats: { total: 3, watching: 2, completed: 0, episodesWatched: 3, daysWatched: 0 },
+    statusCounts: { completed: 0, plan_to_watch: 1 },
     recentItems: tracked, favoriteGenres: [], airingItems: tracked
   } } }));
   await page.route("**/api/library?*", (route) => route.fulfill({ json: { items: tracked, total: 3 } }));
@@ -145,6 +156,7 @@ test("profile offers one prompt when no favorites are selected", async ({ page }
   } }));
   await page.route("**/api/library/summary", (route) => route.fulfill({ json: { summary: {
     stats: { total: 0, watching: 0, completed: 0, episodesWatched: 0, daysWatched: 0 },
+    statusCounts: { completed: 0, plan_to_watch: 0 },
     recentItems: [], favoriteGenres: [], airingItems: []
   } } }));
   await page.route("**/api/library?*", (route) => route.fulfill({ json: { items: [], total: 0 } }));

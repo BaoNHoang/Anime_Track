@@ -35,97 +35,38 @@ function response() {
 }
 
 describe("library profile summary API", () => {
-  it.each([{ previousWatches: [] }, { previousWatches: [{ progress: 12 }, { progress: 12 }] }])("returns compact stats including previous watches ($previousWatches)", async ({ previousWatches }) => {
-    const trackedItem = {
-      anime: {
-        id: 42,
-        title: "Summary Test",
-        genres: ["Action"],
-        status: "Currently Airing"
-      },
-      status: "watching",
-      progress: 3,
-      updatedAt: "2026-08-15T12:00:00.000Z"
+  it("returns the authenticated account's summary from one database call", async () => {
+    const summary = {
+      stats: { total: 6, watching: 2, completed: 3, episodesWatched: 24, daysWatched: 0.4 },
+      statusCounts: { completed: 2, plan_to_watch: 2 },
+      recentItems: [],
+      airingItems: [],
+      favoriteGenres: [{ genre: "Action", count: 3 }]
     };
-    let itemQuery = 0;
-    const select = vi.fn((columns: string) => {
-      if (columns.startsWith("tracking_status")) {
-        return {
-          eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockReturnValue({
-              range: vi.fn().mockResolvedValue({
-                data: [
-                  {
-                    tracking_status: "watching",
-                    user_score: 8,
-                    progress: 3,
-                    previous_watches: previousWatches,
-                    duration: "24 min",
-                    genres: ["Action", "Drama"]
-                  }
-                ],
-                error: null
-              })
-            })
-          })
-        };
-      }
-
-      itemQuery += 1;
-      if (itemQuery === 1) {
-        return {
-          eq: vi.fn().mockReturnValue({
-            order: vi.fn().mockReturnValue({
-              order: vi.fn().mockReturnValue({
-                limit: vi.fn().mockResolvedValue({
-                  data: [{ item: trackedItem }],
-                  error: null
-                })
-              })
-            })
-          })
-        };
-      }
-      return {
-        eq: vi.fn().mockReturnValue({
-          in: vi.fn().mockReturnValue({
-            eq: vi.fn().mockReturnValue({
-              order: vi.fn().mockReturnValue({
-                limit: vi.fn().mockResolvedValue({
-                  data: [{ item: trackedItem }],
-                  error: null
-                })
-              })
-            })
-          })
-        })
-      };
+    const rpc = vi.fn().mockReturnValue({
+      overrideTypes: vi.fn().mockResolvedValue({ data: summary, error: null })
     });
-    mocks.authenticateRequest.mockResolvedValue({
-      user: { id: "user-a" },
-      client: { from: vi.fn().mockReturnValue({ select }) }
-    });
+    mocks.authenticateRequest.mockResolvedValue({ client: { rpc } });
     const result = response();
 
-    await summaryHandler(
-      { method: "GET", headers: {} } as ApiRequest,
-      result as never
-    );
+    await summaryHandler({ method: "GET", headers: {} } as ApiRequest, result as never);
 
-    const body = JSON.parse(result.body);
+    expect(rpc.mock.calls).toEqual([["get_library_profile_summary"]]);
     expect(result.statusCode).toBe(200);
-    expect(body.summary.stats).toMatchObject({
-      total: 1,
-      watching: 1,
-      episodesWatched: 3 + previousWatches.reduce((total, watch) => total + watch.progress, 0),
-      completed: previousWatches.length ? 1 : 0,
-      averageScore: 8
+    expect(result.getHeader("Cache-Control")).toBe("no-store");
+    expect(JSON.parse(result.body)).toEqual({ summary });
+  });
+
+  it("returns a temporary error if the database summary is unavailable", async () => {
+    const rpc = vi.fn().mockReturnValue({
+      overrideTypes: vi.fn().mockResolvedValue({ data: null, error: { code: "PGRST202" } })
     });
-    expect(body.summary.favoriteGenres).toEqual([
-      { genre: "Action", count: 1 },
-      { genre: "Drama", count: 1 }
-    ]);
-    expect(body.summary.recentItems).toEqual([trackedItem]);
-    expect(body.summary.airingItems).toEqual([trackedItem]);
+    mocks.authenticateRequest.mockResolvedValue({ client: { rpc } });
+    const result = response();
+
+    await summaryHandler({ method: "GET", headers: {} } as ApiRequest, result as never);
+
+    expect(result.statusCode).toBe(502);
+    expect(JSON.parse(result.body)).toEqual({ error: "Profile summary could not be loaded." });
   });
 });

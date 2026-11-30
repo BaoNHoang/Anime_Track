@@ -575,6 +575,104 @@ create policy "Users can delete their own tracked anime"
   to authenticated
   using ((select auth.uid()) = user_id);
 
+create or replace function public.get_library_profile_summary()
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with library_metrics as materialized (
+    select
+      tracking_status,
+      user_score,
+      progress,
+      item->'anime'->>'duration' as duration,
+      case when jsonb_typeof(item->'anime'->'genres') = 'array'
+        then item->'anime'->'genres' else '[]'::jsonb end as genres,
+      case when jsonb_typeof(item->'previousWatches') = 'array'
+        then item->'previousWatches' else '[]'::jsonb end as previous_watches
+    from public.tracked_anime
+    where user_id = (select auth.uid())
+  ), watch_metrics as (
+    select
+      tracking_status,
+      user_score,
+      jsonb_array_length(previous_watches) > 0 as rewatched,
+      progress + coalesce((
+        select sum((watch->>'progress')::numeric)
+        from jsonb_array_elements(previous_watches) as entries(watch)
+        where jsonb_typeof(watch->'progress') = 'number'
+      ), 0) as lifetime_progress,
+      -- Match durationMinutes in the browser, including its 24-minute fallback.
+      coalesce(nullif(
+        60 * coalesce(substring(lower(duration) from '([0-9]+(?:[.][0-9]+)?)[[:space:]]*hr')::numeric, 0)
+        + coalesce(substring(lower(duration) from '([0-9]+(?:[.][0-9]+)?)[[:space:]]*min')::numeric, 0),
+        0
+      ), 24) as episode_minutes
+    from library_metrics
+  ), totals as (
+    select
+      count(*) as total,
+      count(*) filter (where tracking_status = 'watching') as watching,
+      count(*) filter (where tracking_status = 'completed' or rewatched) as lifetime_completed,
+      count(*) filter (where tracking_status = 'completed') as completed,
+      count(*) filter (where tracking_status = 'plan_to_watch') as planned,
+      coalesce(sum(lifetime_progress), 0) as episodes_watched,
+      coalesce(sum(lifetime_progress * episode_minutes), 0) / 1440 as days_watched,
+      avg(user_score) as average_score
+    from watch_metrics
+  ), favorite_genres as (
+    select value #>> '{}' as genre, count(*) as count
+    from library_metrics
+    cross join lateral jsonb_array_elements(genres) as entries(value)
+    where jsonb_typeof(value) = 'string'
+    group by 1
+    order by count desc, (value #>> '{}') collate "en-US-x-icu"
+    limit 5
+  ), recent_items as (
+    select item, updated_at, anime_id
+    from public.tracked_anime
+    where user_id = (select auth.uid()) and item ? 'anime'
+    order by updated_at desc, anime_id
+    limit 12
+  ), airing_items as (
+    select item, updated_at, anime_id
+    from public.tracked_anime
+    where user_id = (select auth.uid())
+      and tracking_status in ('watching', 'plan_to_watch')
+      and item->'anime'->>'status' = 'Currently Airing'
+    order by updated_at desc, anime_id
+    limit 100
+  )
+  select jsonb_build_object(
+    'stats', jsonb_strip_nulls(jsonb_build_object(
+      'total', total,
+      'watching', watching,
+      'completed', lifetime_completed,
+      'episodesWatched', episodes_watched,
+      'daysWatched', days_watched,
+      'averageScore', average_score
+    )),
+    'statusCounts', jsonb_build_object('completed', completed, 'plan_to_watch', planned),
+    'favoriteGenres', (
+      select coalesce(jsonb_agg(favorite_genres order by count desc, genre collate "en-US-x-icu"), '[]'::jsonb)
+      from favorite_genres
+    ),
+    'recentItems', (
+      select coalesce(jsonb_agg(item order by updated_at desc, anime_id), '[]'::jsonb)
+      from recent_items
+    ),
+    'airingItems', (
+      select coalesce(jsonb_agg(item order by updated_at desc, anime_id), '[]'::jsonb)
+      from airing_items
+    )
+  ) from totals;
+$$;
+
+revoke all on function public.get_library_profile_summary() from public, anon, authenticated, service_role;
+grant execute on function public.get_library_profile_summary() to authenticated;
+
 create table if not exists public.release_notifications (
   user_id uuid not null references auth.users(id) on delete cascade,
   anime_id integer not null,

@@ -43,11 +43,23 @@ describe("createProfileSummary", () => {
       completed: 1,
       episodesWatched: 3
     });
+    expect(summary.statusCounts).toEqual({ completed: 1, plan_to_watch: 0 });
     expect(summary.recentItems.map((item) => item.anime.id)).toEqual([1, 2]);
     expect(summary.favoriteGenres).toEqual([
       { genre: "Drama", count: 2 },
       { genre: "Action", count: 1 }
     ]);
     expect(summary.airingItems.map((item) => item.anime.id)).toEqual([1]);
+  });
+
+  it("counts active rewatches under their current status for library links", () => {
+    const date = "2026-01-03T00:00:00.000Z";
+    const summary = createProfileSummary([
+      tracked(1, date, { previousWatches: [{ progress: 12, completedAt: date }] }),
+      tracked(2, date, { status: "plan_to_watch" })
+    ]);
+
+    expect(summary.stats.completed).toBe(1);
+    expect(summary.statusCounts).toEqual({ completed: 0, plan_to_watch: 1 });
   });
 });

@@ -30,7 +30,7 @@ const EMPTY_TRACKED_ITEMS: TrackedAnime[] = [];
 export function ProfilePage() {
   const [searchParams] = useSearchParams();
   const editMode = searchParams.get("edit");
-  const { items, profileSummary, syncError, syncStatus } = useTracker();
+  const { profileSummary, syncError, syncStatus } = useTracker();
   const { configured, initialized, user } = useCloudAuth();
   const { profile: localProfile } = useLocalProfile();
   const scoreScale = user?.scoreScale ?? localProfile.scoreScale;
@@ -44,8 +44,8 @@ export function ProfilePage() {
     daysWatched: 0,
     averageScore: undefined
   };
-  const completedCount = items.filter((item) => item.status === "completed").length;
-  const plannedCount = items.filter((item) => item.status === "plan_to_watch").length;
+  const completedCount = profileSummary?.statusCounts?.completed ?? 0;
+  const plannedCount = profileSummary?.statusCounts?.plan_to_watch ?? 0;
   const completionPercent = stats.total
     ? Math.round((completedCount / stats.total) * 100)
     : 0;
