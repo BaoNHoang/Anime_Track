@@ -3,6 +3,7 @@ import type { Anime } from "../anime/types";
 import type { TrackedAnime } from "../tracker/types";
 import {
   findReleasedAnime,
+  getReleaseNotificationChanges,
   normalizeReleaseNotificationState,
   mergeReleaseNotifications,
   pruneReleaseNotifications,
@@ -37,6 +38,19 @@ function tracked(status: TrackedAnime["status"] = "watching"): TrackedAnime {
     updatedAt: "2026-06-01T00:00:00.000Z"
   };
 }
+
+it("sends only new and removed notification IDs when an inbox changes", () => {
+  const older = findReleasedAnime([tracked()], "2026-06-11T12:55:00.000Z",
+    new Date("2026-06-11T13:05:00.000Z"))[0];
+  const kept = { ...older, id: "kept" };
+  const added = { ...older, id: "added" };
+
+  expect(getReleaseNotificationChanges([kept], [kept])).toEqual({ added: [], removedIds: [] });
+  expect(getReleaseNotificationChanges([older, kept], [kept, added])).toEqual({
+    added: [added],
+    removedIds: [older.id]
+  });
+});
 
 describe("findReleasedAnime", () => {
   it("does not clear an unwatched episode based on a non-contiguous history count", () => {

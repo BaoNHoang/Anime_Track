@@ -78,7 +78,7 @@ browser or OS can still delay, group, or suppress alerts.
 The release inbox is account-scoped: a new episode message created by the
 background job or any signed-in device is stored once in Supabase and appears
 on every signed-in device. Open clients refresh on a received device push, on
-focus, and every 20 seconds; background or offline devices reconcile when they
+focus, and every two minutes while visible; background or offline devices reconcile when they
 next connect. Clearing an alert or marking its episode watched removes the
 same account message everywhere.
 
@@ -86,9 +86,8 @@ The inbox now loads and syncs episode messages before scanning for sequels.
 Use **Notifications → Check now** to retry; failures are shown on the page.
 The page also reports watching titles without broadcast schedules. Episode
 alerts use saved premiere/broadcast metadata and cannot confirm an actual
-release or dub availability. The first check establishes a baseline. Subsequent
-in-app checks run every minute while the app is open, while the account job
-handles background device delivery.
+release or dub availability. The first check establishes a baseline. The account
+job handles background device delivery.
 Upcoming-season discovery processes rotating batches of 25 titles every five
 minutes. Large libraries can take multiple visits to scan completely.
 
@@ -213,8 +212,9 @@ rows through Supabase's Data API under the current RLS policy.
   total. Dubbed-only mode
   suppresses original-broadcast alerts and can alert only when the catalog
   explicitly marks a schedule as dubbed.
-- Release checks run when Banime opens, every 20 seconds while it remains open,
-  and when a background tab becomes visible again. Account mode also runs a
+- Release checks run when Banime opens and when a background tab becomes visible
+  again. Visible tabs check every two minutes in account mode or every 20
+  seconds in local-only mode. Account mode also runs a
   server-side check every 15 minutes for opted-in Web Push devices.
 - In account mode, the notification inbox, clear actions, and release-check
   cursor are synchronized through owner-scoped Supabase rows, so the same user

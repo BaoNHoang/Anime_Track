@@ -8,6 +8,7 @@ import {
 } from "react";
 import {
   findReleasedAnime,
+  getReleaseNotificationChanges,
   mergeReleaseNotifications,
   pruneReleaseNotifications,
   type ReleaseNotification
@@ -19,7 +20,9 @@ import { NotificationContext } from "./notificationContext";
 import { useCloudAuth } from "./useCloudAuth";
 import { useTracker } from "./useTracker";
 
-const CHECK_INTERVAL_MS = 20 * 1000;
+const LOCAL_CHECK_INTERVAL_MS = 20 * 1000;
+const CLOUD_CHECK_INTERVAL_MS = 2 * 60 * 1000;
+const CLOUD_CURSOR_INTERVAL_MS = 15 * 60 * 1000;
 const SEASON_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 
 export function NotificationProvider({ children }: PropsWithChildren) {
@@ -78,14 +81,15 @@ export function NotificationProvider({ children }: PropsWithChildren) {
       const merged = pruneReleaseNotifications(
         mergeReleaseNotifications(current.notifications, released), itemsRef.current
       );
-      const ids = new Set(merged.map((entry) => entry.id));
-      const state = configured
-        ? await notificationCloudRepository.sync(
-            now.toISOString(), merged, current.seenSeasonIds,
-            current.notifications.filter((entry) => !ids.has(entry.id)).map((entry) => entry.id),
-            ownerId
-          )
-        : { ...current, lastCheckedAt: now.toISOString(), notifications: merged };
+      const { added, removedIds } = getReleaseNotificationChanges(current.notifications, merged);
+      // Keep a fallback cursor for accounts that are not processed by the worker.
+      const lastChecked = Date.parse(current.lastCheckedAt ?? "");
+      const cursorDue = !Number.isFinite(lastChecked) || now.getTime() - lastChecked >= CLOUD_CURSOR_INTERVAL_MS;
+      const state = !configured
+        ? { ...current, lastCheckedAt: now.toISOString(), notifications: merged }
+        : added.length || removedIds.length || cursorDue
+          ? await notificationCloudRepository.sync(now.toISOString(), added, current.seenSeasonIds, removedIds, ownerId)
+          : current;
       if (activeOwnerRef.current !== ownerId) return;
       notificationRepository.save(ownerId, state);
       setNotifications(pruneReleaseNotifications(state.notifications, itemsRef.current));
@@ -106,6 +110,8 @@ export function NotificationProvider({ children }: PropsWithChildren) {
         })
           .then(async (seasons) => {
             if (activeOwnerRef.current !== ownerId) return;
+            const knownIds = new Set(state.seenSeasonIds);
+            if (!seasons.notifications.length && !seasons.seenSeasonIds.some((id) => !knownIds.has(id))) return;
             const latest = configured
               ? await notificationCloudRepository.get(ownerId)
               : notificationRepository.get(ownerId);
@@ -113,10 +119,13 @@ export function NotificationProvider({ children }: PropsWithChildren) {
             const combined = pruneReleaseNotifications(
               mergeReleaseNotifications(latest.notifications, seasons.notifications), itemsRef.current
             );
+            const { added } = getReleaseNotificationChanges(latest.notifications, combined);
+            const latestSeenIds = new Set(latest.seenSeasonIds);
+            const seenSeasonIds = [...new Set([...latestSeenIds, ...seasons.seenSeasonIds])].slice(-500);
+            if (configured && !added.length && seenSeasonIds.every((id) => latestSeenIds.has(id))) return;
             const updated = configured
               ? await notificationCloudRepository.sync(
-                  latest.lastCheckedAt ?? now.toISOString(), combined,
-                  [...new Set([...latest.seenSeasonIds, ...seasons.seenSeasonIds])].slice(-500),
+                  latest.lastCheckedAt ?? now.toISOString(), added, seenSeasonIds,
                   [], ownerId
                 )
               : { ...latest, notifications: combined, seenSeasonIds: seasons.seenSeasonIds };
@@ -150,8 +159,10 @@ export function NotificationProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     if (!ownerId || !isReady) return;
     const interval = window.setInterval(
-      () => void checkForReleases(),
-      CHECK_INTERVAL_MS
+      () => {
+        if (document.visibilityState === "visible" && navigator.onLine) void checkForReleases();
+      },
+      configured ? CLOUD_CHECK_INTERVAL_MS : LOCAL_CHECK_INTERVAL_MS
     );
     const checkWhenVisible = () => {
       if (document.visibilityState === "visible") void checkForReleases();
@@ -164,7 +175,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
       document.removeEventListener("visibilitychange", checkWhenVisible);
       window.removeEventListener("focus", checkWhenFocused);
     };
-  }, [checkForReleases, isReady, ownerId]);
+  }, [checkForReleases, configured, isReady, ownerId]);
 
   useEffect(() => {
     if (!configured || !ownerId || !("serviceWorker" in navigator)) return;
