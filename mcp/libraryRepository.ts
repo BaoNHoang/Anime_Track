@@ -5,6 +5,7 @@ import type {
 } from "../src/domain/tracker/types";
 import type { Anime } from "../src/domain/anime/types";
 import { escapePostgresLikePattern } from "../src/domain/security/validation";
+import { toTrackedAnimeRow } from "../src/services/supabase/trackedAnimeRow.js";
 
 interface LibraryQuery {
   status?: TrackingStatus;
@@ -47,21 +48,6 @@ export function applyLibraryUpdates(
       ? existing.status === "completed" ? existing.completedAt ?? existing.updatedAt : updatedAt
       : undefined,
     updatedAt
-  };
-}
-
-function toCloudRow(userId: string, item: TrackedAnime) {
-  return {
-    user_id: userId,
-    anime_id: item.anime.id,
-    item,
-    tracking_status: item.status,
-    anime_title: item.anime.titleEnglish || item.anime.title,
-    anime_type: item.anime.type,
-    user_score: item.userScore ?? null,
-    progress: item.progress,
-    added_at: item.addedAt,
-    updated_at: item.updatedAt
   };
 }
 
@@ -128,7 +114,7 @@ export class McpLibraryRepository {
     };
     let request = this.client
       .from("tracked_anime")
-      .insert(toCloudRow(this.userId, item));
+      .insert(toTrackedAnimeRow(this.userId, item));
     if (this.signal) request = request.abortSignal(this.signal);
     const { error } = await request;
 
@@ -146,7 +132,7 @@ export class McpLibraryRepository {
     const item = applyLibraryUpdates(existing, updates);
     let request = this.client
       .from("tracked_anime")
-      .upsert(toCloudRow(this.userId, item), {
+      .upsert(toTrackedAnimeRow(this.userId, item), {
         onConflict: "user_id,anime_id"
       });
     if (this.signal) request = request.abortSignal(this.signal);
