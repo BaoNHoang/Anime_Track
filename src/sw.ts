@@ -4,6 +4,7 @@ import { ExpirationPlugin } from "workbox-expiration";
 import { precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
 import { NetworkFirst } from "workbox-strategies";
+import { RELEASE_PUSH_NOTICE } from "../supabase/functions/_shared/pushNotice";
 
 declare let self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<unknown> };
 
@@ -21,17 +22,12 @@ registerRoute(
 );
 
 self.addEventListener("push", (event) => {
-  const payload = event.data?.json() as { title?: unknown; body?: unknown; url?: unknown; tag?: unknown } | undefined;
-  const title = typeof payload?.title === "string" ? payload.title : "Banime release update";
-  const body = typeof payload?.body === "string" ? payload.body : "A title in your library has a new release.";
-  const url = typeof payload?.url === "string" && payload.url.startsWith("/") ? payload.url : "/notifications";
   event.waitUntil(Promise.all([
-    self.registration.showNotification(title, {
-      body,
+    self.registration.showNotification(RELEASE_PUSH_NOTICE.title, {
+      body: RELEASE_PUSH_NOTICE.body,
       icon: "/icon.svg",
       badge: "/icon.svg",
-      tag: typeof payload?.tag === "string" ? payload.tag : "banime-release",
-      data: { url }
+      tag: RELEASE_PUSH_NOTICE.tag
     }),
     self.clients.matchAll({ type: "window", includeUncontrolled: true })
       .then((clients) => clients.forEach((client) => client.postMessage({ type: "banime:release-push" })))
@@ -40,7 +36,7 @@ self.addEventListener("push", (event) => {
 
 self.addEventListener("notificationclick", (event) => {
   event.notification.close();
-  const url = typeof event.notification.data?.url === "string" ? event.notification.data.url : "/notifications";
+  const url = RELEASE_PUSH_NOTICE.url;
   event.waitUntil((async () => {
     const clients = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
     const existing = clients.find((client) => "focus" in client) as WindowClient | undefined;

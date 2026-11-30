@@ -13,11 +13,12 @@ import {
   PUSH_SEND_TIMEOUT_MS
 } from "../_shared/pushSafety.ts";
 import { loadCompleteUserRows, nextSeasonBatch, nextTrackedUserId } from "../_shared/releaseScan.ts";
+import { RELEASE_PUSH_NOTICE } from "../_shared/pushNotice.ts";
 
 type TrackedRow = { user_id: string; anime_id: number; item: Record<string, unknown>; tracking_status: string };
 type Cursor = { user_id: string; last_checked_at: string; seen_season_ids?: unknown };
 type Subscription = { endpoint: string; p256dh: string; auth: string };
-type Delivery = { userId: string; id: string; title: string; body: string; animeId: number };
+type Delivery = { userId: string };
 type PushClient = ReturnType<typeof createClient<any>>;
 const RELEASE_UPSERT_BATCH_SIZE = 100;
 const MAX_ROWS_PER_RUN = 10_000;
@@ -123,7 +124,7 @@ async function createSeasonNotifications(
           const notificationId = `season:${sourceId}:${sequelId}`;
           const inserted = await client.from("release_notifications").upsert({ user_id: userId, anime_id: sequelId, notification_id: notificationId, notification_type: "season", title, image_url: imageUrl, released_at: now.toISOString(), tracking_status: source.tracking_status, source_anime_id: sourceId, source_title: titleOf(sourceAnime), premiere_at: premiere }, { onConflict: "user_id,notification_id", ignoreDuplicates: true }).select("notification_id");
           if (inserted.error) throw inserted.error;
-          if (inserted.data?.length) deliveries.push({ userId, id: notificationId, title, body: `A new season related to ${titleOf(sourceAnime)} is coming.`, animeId: sequelId });
+          if (inserted.data?.length) deliveries.push({ userId });
         }
       } catch (error) {
         console.error("season notification scan failed", { userId, sourceId, message: error instanceof Error ? error.message : "unknown" });
@@ -219,7 +220,7 @@ async function sendPushDeliveries(
         try {
           await webpush.sendNotification(
             { endpoint: subscription.endpoint, keys: { p256dh: subscription.p256dh, auth: subscription.auth } },
-            JSON.stringify({ title: release.title, body: release.body, url: "/notifications", tag: release.id }),
+            JSON.stringify(RELEASE_PUSH_NOTICE),
             { timeout: PUSH_SEND_TIMEOUT_MS }
           );
         } catch (error) {
@@ -279,7 +280,7 @@ async function processTrackedUser(
     const createdIds = new Set((inserted.data ?? []).map((item) => item.notification_id));
     for (const { episode } of batch) {
       if (createdIds.has(episode.id)) {
-        created.push({ userId, id: episode.id, title: episode.title, body: episode.episode ? `Episode ${episode.episode} has aired.` : "A new episode has aired.", animeId: episode.animeId });
+        created.push({ userId });
       }
     }
   }

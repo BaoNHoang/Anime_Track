@@ -28,6 +28,14 @@ function subscriptionInput(value: unknown) {
   return { endpoint: input.endpoint, expirationTime: typeof input.expirationTime === "number" ? input.expirationTime : null, p256dh: candidate.p256dh, auth: candidate.auth };
 }
 
+function removalEndpoint(value: unknown) {
+  const endpoint = (value as SubscriptionInput | null)?.endpoint;
+  if (typeof endpoint !== "string" || endpoint.length > 2048 || !endpoint.startsWith("https://")) {
+    throw new ApiError(400, "The push subscription endpoint is invalid.");
+  }
+  return endpoint;
+}
+
 async function publicKey() {
   const url = process.env.SUPABASE_URL?.replace(/\/+$/, "");
   if (!url) throw new ApiError(503, "Push notifications are not configured.");
@@ -47,13 +55,15 @@ export default async function handler(request: ApiRequest, response: ServerRespo
     requireSameOrigin(request);
     const auth = await authenticateRequest(request, response);
     await enforceAuthRateLimit(request, "push-subscription", { limit: 20, ipLimit: 60, windowSeconds: 60, subject: auth.user.id });
-    const input = subscriptionInput(await readJson(request, 8 * 1024));
+    const body = await readJson(request, 8 * 1024);
     if (request.method === "DELETE") {
-      const { error } = await auth.client.from("push_subscriptions").delete().eq("user_id", auth.user.id).eq("endpoint", input.endpoint);
+      const endpoint = removalEndpoint(body);
+      const { error } = await auth.client.from("push_subscriptions").delete().eq("user_id", auth.user.id).eq("endpoint", endpoint);
       if (error) throw new ApiError(502, "The device could not be removed.");
       sendJson(response, 200, { removed: true });
       return;
     }
+    const input = subscriptionInput(body);
     if (!isTrustedPushEndpoint(input.endpoint)) {
       throw new ApiError(400, "The push subscription endpoint is not supported.");
     }

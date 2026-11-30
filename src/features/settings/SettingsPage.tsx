@@ -42,6 +42,7 @@ import {
 export function SettingsPage() {
   const { items, canManage, importItems, undoImport } = useTracker();
   const { configured, user, updateScoringPreferences } = useCloudAuth();
+  const userId = user?.id;
   const { profile: localProfile, updateProfile } = useLocalProfile();
   const scoreStep = user?.scoreStep ?? localProfile.scoreStep;
   const scoreScale = user?.scoreScale ?? localProfile.scoreScale;
@@ -71,10 +72,14 @@ export function SettingsPage() {
   const mcpUrl = import.meta.env.VITE_MCP_URL;
 
   useEffect(() => {
-    void getPushCapability()
-      .then(setPushCapability)
-      .catch(() => setPushCapability("unsupported"));
-  }, []);
+    if (!userId) return;
+    let active = true;
+    void getPushCapability(userId).then(
+      (capability) => { if (active) setPushCapability(capability); },
+      () => { if (active) setPushCapability("unsupported"); }
+    );
+    return () => { active = false; };
+  }, [userId]);
 
   const updatePush = async () => {
     if (!user) return;
@@ -86,7 +91,7 @@ export function SettingsPage() {
       } else {
         await enablePushNotifications(user.id);
       }
-      setPushCapability(await getPushCapability());
+      setPushCapability(await getPushCapability(user.id));
     } catch (failure) {
       setPushMessage(
         failure instanceof Error
@@ -94,7 +99,7 @@ export function SettingsPage() {
           : "Push notifications could not be updated."
       );
       setPushCapability(
-        await getPushCapability().catch((): PushCapability => "unsupported")
+        await getPushCapability(user.id).catch((): PushCapability => "unsupported")
       );
     } finally {
       setPushSaving(false);
