@@ -44,7 +44,7 @@ function request(method: "PUT" | "DELETE", endpoint: string) {
     },
     body: {
       endpoint,
-      keys: { p256dh: "p".repeat(64), auth: "a".repeat(16) }
+      ...(method === "PUT" ? { keys: { p256dh: "p".repeat(64), auth: "a".repeat(16) } } : {})
     }
   } as unknown as ApiRequest;
 }

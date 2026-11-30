@@ -17,6 +17,7 @@ import {
 } from "./cloudAuthContext";
 import { accountSessionHint } from "../../services/storage/accountSessionHint";
 import { offlineAccount } from "../../services/storage/offlineAccount";
+import { disablePushNotifications, reconcilePushDevice } from "../../services/push/pushSubscription";
 import type { ScoreScale, ScoreStep } from "../../domain/tracker/score";
 
 const accountAuthEnabled =
@@ -43,6 +44,7 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
     offlineAccount.save(nextUser);
     accountSessionHint.save(Boolean(nextUser));
     setLikelyAuthenticated(Boolean(nextUser));
+    void reconcilePushDevice().catch(() => undefined);
   }, []);
 
   const refresh = useCallback(() => {
@@ -55,6 +57,7 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
         const cached = offlineAccount.get();
         sessionOwner.current = cached?.id;
         setUser(cached);
+        void reconcilePushDevice().catch(() => undefined);
       }
       setInitialized(true);
     });
@@ -68,6 +71,7 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
       sessionOwner.current = undefined;
       setUser(undefined);
       setInitialized(false);
+      void reconcilePushDevice().catch(() => undefined);
       refresh();
     };
     const onVisible = () => {
@@ -253,10 +257,11 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
     const version = authVersion.current;
+    if (userId) await disablePushNotifications(userId).catch(() => undefined);
     const result = await account.signOut();
     if (!result.error && version === authVersion.current) applySession();
     return { error: result.error, message: result.message };
-  }, [account, applySession]);
+  }, [account, applySession, userId]);
 
   const signInWithGoogle = useCallback(() => {
     window.location.assign("/api/auth/google");
