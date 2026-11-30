@@ -448,6 +448,8 @@ interactions responsive.
 
 1. Create a Supabase project at <https://supabase.com>.
 2. Open the SQL editor and run [`supabase/schema.sql`](supabase/schema.sql).
+   An existing deployment can apply just the `get_library_profile_summary`
+   function and its two permission statements before updating the app.
    For an existing project, rerun it before deploying avatar-set updates so
    the database accepts the new profile-picture IDs.
 3. In Supabase Auth, require email confirmation.

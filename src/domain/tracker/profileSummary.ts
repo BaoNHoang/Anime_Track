@@ -8,6 +8,7 @@ export interface GenreCount {
 
 export interface ProfileSummary {
   stats: TrackerStats;
+  statusCounts: Record<"completed" | "plan_to_watch", number>;
   recentItems: TrackedAnime[];
   favoriteGenres: GenreCount[];
   airingItems: TrackedAnime[];
@@ -16,8 +17,12 @@ export interface ProfileSummary {
 export function createProfileSummary(items: TrackedAnime[]): ProfileSummary {
   const genreCounts = new Map<string, number>();
   const airingItems: TrackedAnime[] = [];
+  const statusCounts = { completed: 0, plan_to_watch: 0 };
 
   for (const item of items) {
+    if (item.status === "completed" || item.status === "plan_to_watch") {
+      statusCounts[item.status] += 1;
+    }
     for (const genre of item.anime.genres) {
       genreCounts.set(genre, (genreCounts.get(genre) ?? 0) + 1);
     }
@@ -31,6 +36,7 @@ export function createProfileSummary(items: TrackedAnime[]): ProfileSummary {
 
   return {
     stats: calculateTrackerStats(items),
+    statusCounts,
     recentItems: [...items]
       .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt))
       .slice(0, 12),
