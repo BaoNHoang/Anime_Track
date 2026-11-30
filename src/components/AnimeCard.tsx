@@ -1,5 +1,5 @@
 import { Check, Plus, Star } from "./OwnedIcons";
-import { formatAiringRelative } from "../domain/anime/airing";
+import { formatAiringRelative, getNextAiringAt } from "../domain/anime/airing";
 import type { Anime } from "../domain/anime/types";
 import { useAnimePanel } from "../app/providers/useAnimePanel";
 import { useTracker } from "../app/providers/useTracker";
@@ -11,7 +11,8 @@ export function AnimeCard({ anime, quickAdd = true }: { anime: Anime; quickAdd?:
   const { addAnime, canManage, getTracked } = useTracker();
   const { requestSignIn } = useAuthPrompt();
   const tracked = getTracked(anime.id);
-  const nextAiring = formatAiringRelative(anime);
+  const now = new Date();
+  const nextAiring = getNextAiringAt(anime, now);
 
   return (
     <article className="anime-card">
@@ -46,7 +47,7 @@ export function AnimeCard({ anime, quickAdd = true }: { anime: Anime; quickAdd?:
         <div className="anime-card__footer">
           <span>
             {nextAiring
-              ? `Next ${nextAiring}`
+              ? `Next ${formatAiringRelative(nextAiring, now)}`
               : anime.episodes
                 ? `${anime.episodes} eps`
                 : anime.status}

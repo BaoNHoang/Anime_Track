@@ -137,26 +137,21 @@ export function formatNextAiring(
   const next = getNextAiringAt(anime, now);
   if (!next) return undefined;
 
-  const relative = formatAiringRelative(anime, now);
-  const absolute = new Intl.DateTimeFormat(undefined, {
+  return `${formatAiringDate(next)} - ${formatAiringRelative(next, now)}`;
+}
+
+export function formatAiringDate(date: Date): string {
+  return new Intl.DateTimeFormat(undefined, {
     weekday: "short",
     month: "short",
     day: "numeric",
     hour: "numeric",
     minute: "2-digit"
-  }).format(next);
-
-  return `${absolute} - ${relative}`;
+  }).format(date);
 }
 
-export function formatAiringRelative(
-  anime: Anime,
-  now = new Date()
-): string | undefined {
-  const next = getNextAiringAt(anime, now);
-  if (!next) return undefined;
-
-  const difference = next.getTime() - now.getTime();
+export function formatAiringRelative(date: Date, now: Date): string {
+  const difference = date.getTime() - now.getTime();
   const hours = Math.max(1, Math.round(difference / (60 * 60 * 1000)));
   if (hours < 24) {
     return `in ${hours} hour${hours === 1 ? "" : "s"}`;
