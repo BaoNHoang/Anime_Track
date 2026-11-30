@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Anime } from "./types";
-import { getNextAiringAt } from "./airing";
+import { formatAiringDate, formatAiringRelative, formatNextAiring, getNextAiringAt } from "./airing";
 
 const anime: Anime = {
   id: 62568,
@@ -28,4 +28,12 @@ describe("getNextAiringAt", () => {
       "2026-06-11T13:00:00.000Z"
     );
   });
+});
+
+it("uses the same broadcast date for the local time and countdown", () => {
+  const now = new Date("2026-06-11T12:00:00.000Z");
+  const broadcast = new Date("2026-06-11T13:00:00.000Z");
+
+  expect(formatAiringRelative(broadcast, now)).toBe("in 1 hour");
+  expect(formatNextAiring(anime, now)).toBe(`${formatAiringDate(broadcast)} - in 1 hour`);
 });

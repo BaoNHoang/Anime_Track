@@ -1,8 +1,5 @@
 import { useEffect, useState } from "react";
-import {
-  formatAiringRelative,
-  formatNextAiring
-} from "../../domain/anime/airing";
+import { formatAiringDate, formatAiringRelative } from "../../domain/anime/airing";
 import { selectNextAirings } from "../../domain/anime/nextAirings";
 import type { Anime } from "../../domain/anime/types";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
@@ -63,8 +60,8 @@ export function AiringSchedule({
           </span>
           <span className="airing-next-item__copy">
             <strong>{anime.titleEnglish || anime.title}</strong>
-            <span>{formatAiringRelative(anime, now)}</span>
-            <time dateTime={date.toISOString()}>{formatNextAiring(anime, now)?.split(" - ")[0]}</time>
+            <span>{formatAiringRelative(date, now)}</span>
+            <time dateTime={date.toISOString()}>{formatAiringDate(date)}</time>
           </span>
         </button>
       ))}
