@@ -166,3 +166,15 @@ export function mergeReleaseNotifications(
     .sort((left, right) => right.releasedAt.localeCompare(left.releasedAt))
     .slice(0, 100);
 }
+
+export function getReleaseNotificationChanges(
+  current: ReleaseNotification[],
+  next: ReleaseNotification[]
+) {
+  const currentIds = new Set(current.map(({ id }) => id));
+  const nextIds = new Set(next.map(({ id }) => id));
+  return {
+    added: next.filter(({ id }) => !currentIds.has(id)),
+    removedIds: current.filter(({ id }) => !nextIds.has(id)).map(({ id }) => id)
+  };
+}
