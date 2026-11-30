@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
 import { Navigate, useLocation } from "react-router-dom";
 import { useCloudAuth } from "../app/providers/useCloudAuth";
 import { RouteSkeleton } from "./LoadingState";
@@ -23,5 +23,5 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
 
-  return children;
+  return <Fragment key={user.id}>{children}</Fragment>;
 }

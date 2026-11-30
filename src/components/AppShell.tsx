@@ -77,7 +77,7 @@ export function AppShell() {
               </aside>
             </div>
           }>
-            <AnimeDetailPanel />
+            <AnimeDetailPanel key={user?.id ?? "local"} />
           </Suspense>
         )}
         {!selectedAnime && <EpisodeUndoToast />}

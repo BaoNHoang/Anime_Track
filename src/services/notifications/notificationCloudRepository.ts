@@ -57,7 +57,7 @@ async function notificationRequest(
 }
 
 export const notificationCloudRepository = {
-  get: () => notificationRequest(),
+  get: (expectedUserId: string) => notificationRequest({ expectedUserId }),
 
   sync(
     lastCheckedAt: string,

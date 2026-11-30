@@ -4,7 +4,6 @@ import {
   ApiError,
   enforceAuthRateLimit,
   readJson,
-  requireExpectedUser,
   requireMethod,
   requireSameOrigin,
   sendError,
@@ -69,7 +68,6 @@ export default async function handler(
       return;
     }
 
-    requireExpectedUser(request, auth.user.id);
     await enforceAuthRateLimit(request, "notification-write", {
       limit: 120,
       ipLimit: 360,

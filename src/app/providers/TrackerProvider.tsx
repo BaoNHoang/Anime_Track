@@ -40,6 +40,7 @@ import { libraryOutbox } from "../../services/storage/libraryOutbox";
 
 const accountAuthEnabled =
   import.meta.env.VITE_ACCOUNT_AUTH_ENABLED === "true";
+const EMPTY_ITEMS: TrackedAnime[] = [];
 
 export function TrackerProvider({ children }: PropsWithChildren) {
   const [items, setItems] = useState<TrackedAnime[]>(() =>
@@ -51,7 +52,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   const [syncError, setSyncError] = useState<string>();
   const [hydratedUserId, setHydratedUserId] = useState<string>();
   const [remoteProfileSummary, setRemoteProfileSummary] =
-    useState<ProfileSummary>();
+    useState<{ owner: string; summary: ProfileSummary }>();
   const undoToken = useRef(0);
   const importUndoToken = useRef(0);
   const importUndoRef = useRef<{
@@ -127,7 +128,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     setSyncStatus("syncing");
     setSyncError(undefined);
     const beforeRequest = itemsRef.current;
-    const flight = trackerCloudRepository.getAll()
+    const flight = trackerCloudRepository.getAll(owner)
       .then((cloudItems) => {
         if (activeUserIdRef.current !== owner) return false;
         if (itemsRef.current !== beforeRequest) {
@@ -219,16 +220,16 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       let libraryFinished = false;
       if (!cachedLibrary) {
         void trackerCloudRepository
-          .getProfileSummary()
+          .getProfileSummary(userId)
           .then((summary) => {
             if (!cancelled && !libraryFinished) {
-              setRemoteProfileSummary(summary);
+              setRemoteProfileSummary({ owner: userId, summary });
             }
           })
           .catch(() => undefined);
       }
       const libraryAtRequest = itemsRef.current;
-      const libraryPromise = trackerCloudRepository.getAll();
+      const libraryPromise = trackerCloudRepository.getAll(userId);
       try {
         const cloudItems = await libraryPromise;
         libraryFinished = true;
@@ -423,14 +424,15 @@ export function TrackerProvider({ children }: PropsWithChildren) {
 
   const profileSummary = useMemo(
     () =>
-      remoteProfileSummary ??
+      (remoteProfileSummary?.owner === userId ? remoteProfileSummary?.summary : undefined) ??
       (isReady ? createProfileSummary(items) : undefined),
-    [isReady, items, remoteProfileSummary]
+    [isReady, items, remoteProfileSummary, userId]
   );
 
+  const visibleItems = isReady ? items : EMPTY_ITEMS;
   const value = useMemo<TrackerContextValue>(
     () => ({
-      items,
+      items: visibleItems,
       canManage,
       isReady,
       profileSummary,
@@ -438,7 +440,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       syncError: user ? syncError : undefined,
       refreshLibrary,
       getTracked: (animeId) =>
-        items.find((item) => item.anime.id === animeId),
+        visibleItems.find((item) => item.anime.id === animeId),
       addAnime,
       updateAnime,
       setEpisodeWatched,
@@ -470,6 +472,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       startRewatch,
       episodeUndo,
       undoEpisode,
+      visibleItems,
       dismissEpisodeUndo,
       user
     ]

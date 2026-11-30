@@ -6,14 +6,14 @@ import {
   type User
 } from "@supabase/supabase-js";
 import type { ApiRequest } from "./http.js";
-import { ApiError } from "./http.js";
+import { ApiError, requireExpectedUser } from "./http.js";
 import {
   normalizeProfileFavorites,
   type ProfileFavorites
 } from "../../src/domain/account/favorites.js";
 
 const ACCESS_COOKIE = "banime_access";
-export const REFRESH_COOKIE = "banime_refresh";
+const REFRESH_COOKIE = "banime_refresh";
 export const PKCE_COOKIE = "banime_pkce";
 
 export interface AccountUser {
@@ -234,8 +234,12 @@ export async function accountUser(
 
 export async function authenticateRequest(
   request: ApiRequest,
-  response: ServerResponse
+  response: ServerResponse,
+  mode: "bound" | "session" = "bound"
 ) {
+  const checkOwner = (user: User) => {
+    if (mode === "bound") requireExpectedUser(request, user.id);
+  };
   const cookies = parseCookies(request);
   let accessToken = cookies.get(ACCESS_COOKIE);
   const refreshToken = cookies.get(REFRESH_COOKIE);
@@ -244,6 +248,7 @@ export async function authenticateRequest(
   if (accessToken) {
     const { data, error } = await client.auth.getUser(accessToken);
     if (!error && data.user?.email_confirmed_at) {
+      checkOwner(data.user);
       return {
         user: data.user,
         accessToken,
@@ -258,6 +263,7 @@ export async function authenticateRequest(
       refresh_token: refreshToken
     });
     if (!error && data.session && data.user?.email_confirmed_at) {
+      checkOwner(data.user);
       setSessionCookies(response, data.session);
       accessToken = data.session.access_token;
       return {
@@ -269,6 +275,6 @@ export async function authenticateRequest(
     }
   }
 
-  clearSessionCookies(response);
+  if (mode === "session") clearSessionCookies(response);
   throw new ApiError(401, "Authentication required.");
 }

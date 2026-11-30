@@ -31,7 +31,6 @@ import {
 } from "../_lib/accountValidation.js";
 import {
   PKCE_COOKIE,
-  REFRESH_COOKIE,
   accountUser,
   authenticateRequest,
   clearPkceCookie,
@@ -556,7 +555,7 @@ async function resetPassword(
 async function session(request: ApiRequest, response: ServerResponse) {
   requireMethod(request, "GET");
   try {
-    const auth = await authenticateRequest(request, response);
+    const auth = await authenticateRequest(request, response, "session");
     sendJson(response, 200, {
       user: await accountUser(auth.user, auth.client)
     });
@@ -757,7 +756,7 @@ async function logout(request: ApiRequest, response: ServerResponse) {
   try {
     const auth = await authenticateRequest(request, response);
     const client = createPublicClient();
-    const refreshToken = readCookie(request, REFRESH_COOKIE);
+    const refreshToken = auth.refreshToken;
     if (refreshToken) {
       await client.auth.setSession({
         access_token: auth.accessToken,
@@ -765,8 +764,9 @@ async function logout(request: ApiRequest, response: ServerResponse) {
       });
       await client.auth.signOut({ scope: "local" });
     }
-  } catch {
-    // Cookie cleanup is still required for an expired or revoked session.
+  } catch (error) {
+    // Expired sessions can be cleared, but a stale tab cannot sign out another user.
+    if (!(error instanceof ApiError) || error.status !== 401) throw error;
   }
   clearSessionCookies(response);
   sendJson(response, 200, { message: "Signed out." });

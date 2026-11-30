@@ -17,7 +17,7 @@ describe("trackerCloudRepository", () => {
       )
     );
 
-    await expect(trackerCloudRepository.getAll()).rejects.toThrow(
+    await expect(trackerCloudRepository.getAll("user-a")).rejects.toThrow(
       "Cloud sync is temporarily unavailable. Try again shortly."
     );
   });
@@ -43,11 +43,14 @@ describe("trackerCloudRepository", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const items = await trackerCloudRepository.getAll();
+    const items = await trackerCloudRepository.getAll("user-a");
 
     expect(items).toHaveLength(251);
     expect(fetchMock).toHaveBeenCalledTimes(2);
     expect(fetchMock.mock.calls[1][0]).toContain("offset=250");
+    for (const [, options] of fetchMock.mock.calls) {
+      expect(options.headers["X-Banime-User"]).toBe("user-a");
+    }
   });
 
   it("loads the compact profile summary separately", async () => {
@@ -73,7 +76,7 @@ describe("trackerCloudRepository", () => {
       )
     );
 
-    await expect(trackerCloudRepository.getProfileSummary()).resolves.toEqual(
+    await expect(trackerCloudRepository.getProfileSummary("user-a")).resolves.toEqual(
       summary
     );
   });

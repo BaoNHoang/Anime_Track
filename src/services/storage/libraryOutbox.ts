@@ -3,7 +3,8 @@ import type { TrackedAnime } from "../../domain/tracker/types";
 import { trackerCloudRepository } from "../supabase/trackerCloudRepository";
 
 interface Change { id: number; item?: TrackedAnime; revision: string }
-const key = (owner: string) => `banime:library-outbox:v1:${owner}`;
+// Leave old queues on disk without replaying records made before account-bound reads.
+const key = (owner: string) => `banime:library-outbox:v2:${owner}`;
 const flights = new Map<string, Promise<void>>();
 
 function read(owner: string): Change[] {
