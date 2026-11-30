@@ -2,7 +2,7 @@ import { parseLibraryImport } from "../../domain/tracker/import";
 import type { TrackedAnime } from "../../domain/tracker/types";
 
 const DATABASE_NAME = "banime-cache";
-const DATABASE_VERSION = 1;
+const DATABASE_VERSION = 2;
 const STORE_NAME = "cloud-libraries";
 const FRESH_LIBRARY_MS = 2 * 60 * 1000;
 const pendingWrites = new Map<string, Promise<void>>();
@@ -29,6 +29,9 @@ function openDatabase(): Promise<IDBDatabase | undefined> {
       const database = request.result;
       if (!database.objectStoreNames.contains(STORE_NAME)) {
         database.createObjectStore(STORE_NAME, { keyPath: "ownerId" });
+      } else {
+        // Older snapshots were saved before cloud reads checked the intended owner.
+        request.transaction?.objectStore(STORE_NAME).clear();
       }
     };
     request.onsuccess = () => resolve(request.result);

@@ -31,7 +31,7 @@ describe("account API client", () => {
     );
     vi.stubGlobal("fetch", fetchMock);
 
-    await accountApi.verifyPasskeyRegistration(
+    await accountApi.forUser("user-a").verifyPasskeyRegistration(
       "123e4567-e89b-42d3-a456-426614174000",
       { id: "credential" }
     );
@@ -40,7 +40,8 @@ describe("account API client", () => {
       "/api/auth/passkey-register-verify",
       expect.objectContaining({
         method: "POST",
-        credentials: "same-origin"
+        credentials: "same-origin",
+        headers: expect.objectContaining({ "X-Banime-User": "user-a" })
       })
     );
   });

@@ -2,6 +2,7 @@ import {
   useCallback,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type PropsWithChildren
 } from "react";
@@ -29,31 +30,60 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
   const [likelyAuthenticated, setLikelyAuthenticated] = useState(() =>
     accountAuthEnabled ? accountSessionHint.get() : true
   );
+  const authVersion = useRef(0);
+  const sessionRequestId = useRef(0);
+  const sessionOwner = useRef<string | undefined>(undefined);
+  const userId = user?.id;
+  const account = useMemo(() => accountApi.forUser(userId), [userId]);
 
-  useEffect(() => {
-    if (!accountAuthEnabled) return;
-    let active = true;
-    const refresh = () => void accountApi.session().then((result) => {
-      if (!active) return;
-      const nextUser = !navigator.onLine && result.error
-        ? offlineAccount.get()
-        : result.user ?? undefined;
-      setUser(nextUser);
-      if (!result.error) {
-        offlineAccount.save(nextUser);
-        const authenticated = Boolean(nextUser);
-        accountSessionHint.save(authenticated);
-        setLikelyAuthenticated(authenticated);
+  const applySession = useCallback((nextUser?: AccountUser) => {
+    if (sessionOwner.current !== nextUser?.id) authVersion.current += 1;
+    sessionOwner.current = nextUser?.id;
+    setUser(nextUser);
+    offlineAccount.save(nextUser);
+    accountSessionHint.save(Boolean(nextUser));
+    setLikelyAuthenticated(Boolean(nextUser));
+  }, []);
+
+  const refresh = useCallback(() => {
+    const id = ++sessionRequestId.current;
+    const version = authVersion.current;
+    void accountApi.session().then((result) => {
+      if (id !== sessionRequestId.current || version !== authVersion.current) return;
+      if (!result.error) applySession(result.user ?? undefined);
+      else if (!navigator.onLine) {
+        const cached = offlineAccount.get();
+        sessionOwner.current = cached?.id;
+        setUser(cached);
       }
       setInitialized(true);
     });
+  }, [applySession]);
+
+  useEffect(() => {
+    if (!accountAuthEnabled) return;
+    const onStorage = (event: StorageEvent) => {
+      if (!offlineAccount.ownerChanged(event)) return;
+      authVersion.current += 1;
+      sessionOwner.current = undefined;
+      setUser(undefined);
+      setInitialized(false);
+      refresh();
+    };
+    const onVisible = () => {
+      if (document.visibilityState === "visible") refresh();
+    };
     refresh();
     window.addEventListener("online", refresh);
+    window.addEventListener("storage", onStorage);
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
-      active = false;
+      sessionRequestId.current += 1;
       window.removeEventListener("online", refresh);
+      window.removeEventListener("storage", onStorage);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [refresh]);
 
   const run = useCallback(
     async (
@@ -63,18 +93,19 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
         user?: AccountUser | null;
       }>
     ): Promise<AuthActionResult> => {
+      const version = authVersion.current;
       const result = await operation();
       if (result.user !== undefined) {
-        const nextUser = result.user ?? undefined;
-        setUser(nextUser);
-        offlineAccount.save(nextUser);
-        const authenticated = Boolean(nextUser);
-        accountSessionHint.save(authenticated);
-        setLikelyAuthenticated(authenticated);
+        if (version === authVersion.current) {
+          applySession(result.user ?? undefined);
+          setInitialized(true);
+        } else {
+          refresh();
+        }
       }
       return { error: result.error, message: result.message };
     },
-    []
+    [applySession, refresh]
   );
 
   const signIn = useCallback(
@@ -137,7 +168,7 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
 
   const addPasskey = useCallback(async (): Promise<AuthActionResult> => {
     try {
-      const start = await accountApi.startPasskeyRegistration();
+      const start = await account.startPasskeyRegistration();
       if (start.error || !start.challengeId || !start.options) {
         return { error: start.error ?? "Passkey registration could not start." };
       }
@@ -145,7 +176,7 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
         "../../services/account/passkeys"
       );
       const credential = await createPasskeyCredential(start.options);
-      const result = await accountApi.verifyPasskeyRegistration(
+      const result = await account.verifyPasskeyRegistration(
         start.challengeId,
         credential
       );
@@ -157,83 +188,75 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
           : "Passkey registration could not be completed."
       };
     }
-  }, []);
+  }, [account]);
 
   const listPasskeys = useCallback(async () => {
-    const result = await accountApi.listPasskeys();
+    const result = await account.listPasskeys();
     return { error: result.error, passkeys: result.passkeys ?? [] };
-  }, []);
+  }, [account]);
 
   const removePasskey = useCallback(
     async (passkeyId: string): Promise<AuthActionResult> => {
-      const result = await accountApi.deletePasskey(passkeyId);
+      const result = await account.deletePasskey(passkeyId);
       return { error: result.error, message: result.message };
     },
-    []
+    [account]
   );
 
   const signOutOtherSessions = useCallback(async (): Promise<AuthActionResult> => {
-    const result = await accountApi.signOutOtherSessions();
+    const result = await account.signOutOtherSessions();
     return { error: result.error, message: result.message };
-  }, []);
+  }, [account]);
 
   const updateUsername = useCallback(
-    (username: string) => run(() => accountApi.updateUsername(username)),
-    [run]
+    (username: string) => run(() => account.updateUsername(username)),
+    [account, run]
   );
 
   const updateAvatar = useCallback(
-    (avatarId: string) => run(() => accountApi.updateAvatar(avatarId)),
-    [run]
+    (avatarId: string) => run(() => account.updateAvatar(avatarId)),
+    [account, run]
   );
 
   const updateBanner = useCallback(
-    (bannerId: string) => run(() => accountApi.updateBanner(bannerId)),
-    [run]
+    (bannerId: string) => run(() => account.updateBanner(bannerId)),
+    [account, run]
   );
 
   const uploadProfileMedia = useCallback(
     (kind: "avatar" | "banner", dataUrl: string) =>
-      run(() => accountApi.uploadProfileMedia(kind, dataUrl)),
-    [run]
+      run(() => account.uploadProfileMedia(kind, dataUrl)),
+    [account, run]
   );
 
   const updateScoringPreferences = useCallback(
     (scoreStep: ScoreStep, scoreScale: ScoreScale) =>
-      run(() => accountApi.updateScoringPreferences(scoreStep, scoreScale)),
-    [run]
+      run(() => account.updateScoringPreferences(scoreStep, scoreScale)),
+    [account, run]
   );
 
   const updateFavorites = useCallback(
     (favorites: import("../../domain/account/favorites").ProfileFavorites) =>
-      run(() => accountApi.updateFavorites(favorites)),
-    [run]
+      run(() => account.updateFavorites(favorites)),
+    [account, run]
   );
 
   const deleteAccount = useCallback(
     async (confirmation: string): Promise<AuthActionResult> => {
-      const result = await accountApi.deleteAccount(confirmation);
-      if (!result.error) {
-        setUser(undefined);
-        offlineAccount.save(undefined);
-        accountSessionHint.save(false);
-        setLikelyAuthenticated(false);
-      }
+      const version = authVersion.current;
+      const result = await account.deleteAccount(confirmation);
+      if (!result.error && version === authVersion.current) applySession();
       return { error: result.error, message: result.message };
     },
-    []
+    [account, applySession]
   );
 
   const signOut = useCallback(async (): Promise<AuthActionResult> => {
-    const result = await accountApi.signOut();
-    if (!result.error) {
-      setUser(undefined);
-      offlineAccount.save(undefined);
-      accountSessionHint.save(false);
-      setLikelyAuthenticated(false);
-    }
+    const version = authVersion.current;
+    const result = await account.signOut();
+    if (!result.error && version === authVersion.current) applySession();
     return { error: result.error, message: result.message };
-  }, []);
+  }, [account, applySession]);
 
   const signInWithGoogle = useCallback(() => {
     window.location.assign("/api/auth/google");

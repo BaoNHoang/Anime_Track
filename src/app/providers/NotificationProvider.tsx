@@ -63,7 +63,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     checkingRef.current = true;
     try {
       const current = configured
-        ? await notificationCloudRepository.get()
+        ? await notificationCloudRepository.get(ownerId)
         : notificationRepository.get(ownerId);
       if (activeOwnerRef.current !== ownerId) return;
       setInboxOwner(ownerId);
@@ -107,7 +107,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
           .then(async (seasons) => {
             if (activeOwnerRef.current !== ownerId) return;
             const latest = configured
-              ? await notificationCloudRepository.get()
+              ? await notificationCloudRepository.get(ownerId)
               : notificationRepository.get(ownerId);
             if (activeOwnerRef.current !== ownerId) return;
             const combined = pruneReleaseNotifications(

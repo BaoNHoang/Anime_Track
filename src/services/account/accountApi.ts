@@ -34,17 +34,17 @@ interface ApiResult {
 
 async function request(
   path: string,
-  options: { method?: string; body?: unknown } = {}
+  options: { method?: string; body?: unknown; expectedUserId?: string } = {}
 ): Promise<ApiResult> {
   try {
     const response = await fetch(path, {
       method: options.method ?? "GET",
       credentials: "same-origin",
       signal: AbortSignal.timeout(15000),
-      headers:
-        options.body === undefined
-          ? undefined
-          : { "Content-Type": "application/json" },
+      headers: {
+        ...(options.body === undefined ? {} : { "Content-Type": "application/json" }),
+        ...(options.expectedUserId ? { "X-Banime-User": options.expectedUserId } : {})
+      },
       body:
         options.body === undefined
           ? undefined
@@ -111,55 +111,65 @@ export const accountApi = {
       method: "POST",
       body: { challengeId, credential }
     }),
-  startPasskeyRegistration: () =>
-    request("/api/auth/passkey-register-start", { method: "POST" }),
-  verifyPasskeyRegistration: (challengeId: string, credential: unknown) =>
-    request("/api/auth/passkey-register-verify", {
-      method: "POST",
-      body: { challengeId, credential }
-    }),
-  listPasskeys: () => request("/api/auth/passkeys"),
-  deletePasskey: (passkeyId: string) =>
-    request("/api/auth/passkey-delete", {
-      method: "POST",
-      body: { passkeyId }
-    }),
-  signOutOtherSessions: () =>
-    request("/api/auth/sessions-others", { method: "POST" }),
-  updateUsername: (username: string) =>
-    request("/api/auth/username", {
-      method: "POST",
-      body: { username }
-    }),
-  updateAvatar: (avatarId: string) =>
-    request("/api/auth/avatar", {
-      method: "POST",
-      body: { avatarId }
-    }),
-  updateBanner: (bannerId: string) =>
-    request("/api/auth/banner", {
-      method: "POST",
-      body: { bannerId }
-    }),
-  uploadProfileMedia: (kind: "avatar" | "banner", dataUrl: string) =>
-    request("/api/auth/profile-media", {
-      method: "POST",
-      body: { kind, dataUrl }
-    }),
-  updateScoringPreferences: (scoreStep: ScoreStep, scoreScale: ScoreScale) =>
-    request("/api/auth/preferences", {
-      method: "POST",
-      body: { scoreStep, scoreScale }
-    }),
-  updateFavorites: (favorites: ProfileFavorites) =>
-    request("/api/auth/favorites", {
-      method: "POST",
-      body: { favorites }
-    }),
-  deleteAccount: (confirmation: string) =>
-    request("/api/auth/delete-account", {
-      method: "POST",
-      body: { confirmation }
-    }),
-  signOut: () => request("/api/auth/logout", { method: "POST" })
+  forUser: accountActions
 };
+
+function accountActions(expectedUserId?: string) {
+  function send(path: string, options: { method?: string; body?: unknown } = {}) {
+    if (!expectedUserId) return Promise.resolve<ApiResult>({ error: "Authentication required." });
+    return request(path, { ...options, expectedUserId });
+  }
+  return {
+    startPasskeyRegistration: () =>
+      send("/api/auth/passkey-register-start", { method: "POST" }),
+    verifyPasskeyRegistration: (challengeId: string, credential: unknown) =>
+      send("/api/auth/passkey-register-verify", {
+        method: "POST",
+        body: { challengeId, credential }
+      }),
+    listPasskeys: () => send("/api/auth/passkeys"),
+    deletePasskey: (passkeyId: string) =>
+      send("/api/auth/passkey-delete", {
+        method: "POST",
+        body: { passkeyId }
+      }),
+    signOutOtherSessions: () =>
+      send("/api/auth/sessions-others", { method: "POST" }),
+    updateUsername: (username: string) =>
+      send("/api/auth/username", {
+        method: "POST",
+        body: { username }
+      }),
+    updateAvatar: (avatarId: string) =>
+      send("/api/auth/avatar", {
+        method: "POST",
+        body: { avatarId }
+      }),
+    updateBanner: (bannerId: string) =>
+      send("/api/auth/banner", {
+        method: "POST",
+        body: { bannerId }
+      }),
+    uploadProfileMedia: (kind: "avatar" | "banner", dataUrl: string) =>
+      send("/api/auth/profile-media", {
+        method: "POST",
+        body: { kind, dataUrl }
+      }),
+    updateScoringPreferences: (scoreStep: ScoreStep, scoreScale: ScoreScale) =>
+      send("/api/auth/preferences", {
+        method: "POST",
+        body: { scoreStep, scoreScale }
+      }),
+    updateFavorites: (favorites: ProfileFavorites) =>
+      send("/api/auth/favorites", {
+        method: "POST",
+        body: { favorites }
+      }),
+    deleteAccount: (confirmation: string) =>
+      send("/api/auth/delete-account", {
+        method: "POST",
+        body: { confirmation }
+      }),
+    signOut: () => send("/api/auth/logout", { method: "POST" })
+  };
+}

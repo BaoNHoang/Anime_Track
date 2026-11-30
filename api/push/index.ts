@@ -3,7 +3,6 @@ import {
   ApiError,
   enforceAuthRateLimit,
   readJson,
-  requireExpectedUser,
   requireMethod,
   requireSameOrigin,
   sendError,
@@ -47,7 +46,6 @@ export default async function handler(request: ApiRequest, response: ServerRespo
     }
     requireSameOrigin(request);
     const auth = await authenticateRequest(request, response);
-    requireExpectedUser(request, auth.user.id);
     await enforceAuthRateLimit(request, "push-subscription", { limit: 20, ipLimit: 60, windowSeconds: 60, subject: auth.user.id });
     const input = subscriptionInput(await readJson(request, 8 * 1024));
     if (request.method === "DELETE") {

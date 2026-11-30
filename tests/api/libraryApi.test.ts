@@ -144,11 +144,10 @@ describe("private library API", () => {
     expect(result.body).toBe('{"removed":42}');
   });
 
-  it("rejects a mutation queued for a different signed-in user", async () => {
-    mocks.authenticateRequest.mockResolvedValue({
-      user: { id: "user-b" },
-      client: { from: vi.fn() }
-    });
+  it("passes the authentication conflict back without performing a mutation", async () => {
+    mocks.authenticateRequest.mockRejectedValue(
+      new ApiError(409, "The signed-in account changed. Please try again.")
+    );
     const result = response();
 
     await deleteHandler(

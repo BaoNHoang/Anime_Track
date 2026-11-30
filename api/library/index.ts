@@ -5,7 +5,6 @@ import {
   ApiError,
   enforceAuthRateLimit,
   readJson,
-  requireExpectedUser,
   requireMethod,
   requireSameOrigin,
   sendError,
@@ -86,7 +85,6 @@ export default async function handler(
       return;
     }
 
-    requireExpectedUser(request, auth.user.id);
     await enforceAuthRateLimit(request, "library-write", {
       limit: 60,
       ipLimit: 180,

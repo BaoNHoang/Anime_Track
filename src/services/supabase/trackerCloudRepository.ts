@@ -53,6 +53,7 @@ async function cloudRequest<T>(
 
 export const trackerCloudRepository = {
   async getPage(
+    expectedUserId: string,
     offset = 0,
     limit = LIBRARY_PAGE_SIZE
   ): Promise<CloudLibraryPage> {
@@ -60,11 +61,11 @@ export const trackerCloudRepository = {
       offset: String(offset),
       limit: String(limit)
     });
-    return cloudRequest<CloudLibraryPage>(`/api/library?${query}`);
+    return cloudRequest<CloudLibraryPage>(`/api/library?${query}`, { expectedUserId });
   },
 
-  async getAll(): Promise<TrackedAnime[]> {
-    const firstPage = await this.getPage(0, LIBRARY_PAGE_SIZE);
+  async getAll(expectedUserId: string): Promise<TrackedAnime[]> {
+    const firstPage = await this.getPage(expectedUserId, 0, LIBRARY_PAGE_SIZE);
     if (!firstPage.nextOffset) return firstPage.items;
 
     const offsets: number[] = [];
@@ -81,16 +82,16 @@ export const trackerCloudRepository = {
       const batch = offsets.slice(index, index + 4);
       pages.push(
         ...(await Promise.all(
-          batch.map((offset) => this.getPage(offset, LIBRARY_PAGE_SIZE))
+          batch.map((offset) => this.getPage(expectedUserId, offset, LIBRARY_PAGE_SIZE))
         ))
       );
     }
     return [firstPage, ...pages].flatMap((page) => page.items);
   },
 
-  async getProfileSummary(): Promise<ProfileSummary> {
+  async getProfileSummary(expectedUserId: string): Promise<ProfileSummary> {
     const result = await cloudRequest<{ summary: ProfileSummary }>(
-      "/api/library/summary"
+      "/api/library/summary", { expectedUserId }
     );
     return result.summary;
   },
