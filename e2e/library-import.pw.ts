@@ -30,7 +30,12 @@ test("previews, applies, and undoes a library import", async ({ page }) => {
   } }));
   await page.route("**/api/library/summary", (route) => route.fulfill({ json: { summary: {} } }));
   await page.route("**/api/library?*", (route) => route.fulfill({ json: { items: [], total: 0 } }));
-  await page.route("**/api/library", (route) => route.fulfill({ json: { saved: 1 } }));
+  await page.route("**/api/library", (route) => {
+    const body = route.request().postDataJSON();
+    return route.fulfill({ json: route.request().method() === "DELETE"
+      ? { removed: body.animeIds.length }
+      : { saved: body.items.length } });
+  });
   await page.route("**/api/library/*", (route) => route.fulfill({ json: {} }));
 
   await page.goto("/settings", { waitUntil: "domcontentloaded" });

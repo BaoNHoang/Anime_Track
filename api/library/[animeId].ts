@@ -1,7 +1,7 @@
 import type { ServerResponse } from "node:http";
+import { isLibraryAnimeId } from "../../src/domain/tracker/libraryWriteLimits.js";
 import {
   ApiError,
-  enforceAuthRateLimit,
   requireMethod,
   requireSameOrigin,
   routeParameter,
@@ -9,6 +9,7 @@ import {
   sendJson,
   type ApiRequest
 } from "../_lib/http.js";
+import { enforceLibraryWriteLimit, removeLibraryItems } from "../_lib/libraryWrites.js";
 import { authenticateRequest } from "../_lib/supabase.js";
 
 export default async function handler(
@@ -20,26 +21,12 @@ export default async function handler(
     requireSameOrigin(request);
     const rawId = routeParameter(request, "animeId");
     const animeId = Number(rawId);
-    if (
-      !Number.isInteger(animeId) ||
-      animeId < 1 ||
-      animeId > 10_000_000
-    ) {
+    if (!isLibraryAnimeId(animeId)) {
       throw new ApiError(400, "Anime ID is invalid.");
     }
     const auth = await authenticateRequest(request, response);
-    await enforceAuthRateLimit(request, "library-write", {
-      limit: 60,
-      ipLimit: 180,
-      windowSeconds: 60,
-      subject: auth.user.id
-    });
-    const { error } = await auth.client
-      .from("tracked_anime")
-      .delete()
-      .eq("user_id", auth.user.id)
-      .eq("anime_id", animeId);
-    if (error) throw new ApiError(502, "Cloud library could not be updated.");
+    await enforceLibraryWriteLimit(request, auth.user.id);
+    await removeLibraryItems(auth.client, auth.user.id, [animeId]);
     sendJson(response, 200, { removed: animeId });
   } catch (error) {
     sendError(response, error);
