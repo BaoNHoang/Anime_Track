@@ -118,8 +118,8 @@ describe("private library API", () => {
   });
 
   it("scopes a delete to the authenticated user and validated numeric ID", async () => {
-    const eqAnime = vi.fn().mockResolvedValue({ error: null });
-    const eqUser = vi.fn().mockReturnValue({ eq: eqAnime });
+    const inAnime = vi.fn().mockResolvedValue({ error: null });
+    const eqUser = vi.fn().mockReturnValue({ in: inAnime });
     const remove = vi.fn().mockReturnValue({ eq: eqUser });
     mocks.authenticateRequest.mockResolvedValue({
       user: { id: "user-a" },
@@ -140,8 +140,49 @@ describe("private library API", () => {
     );
 
     expect(eqUser).toHaveBeenCalledWith("user_id", "user-a");
-    expect(eqAnime).toHaveBeenCalledWith("anime_id", 42);
+    expect(inAnime).toHaveBeenCalledWith("anime_id", [42]);
     expect(result.body).toBe('{"removed":42}');
+  });
+
+  it("applies a delete batch to the authenticated library in one call", async () => {
+    const inAnime = vi.fn().mockResolvedValue({ error: null });
+    const eqUser = vi.fn().mockReturnValue({ in: inAnime });
+    const remove = vi.fn().mockReturnValue({ eq: eqUser });
+    mocks.authenticateRequest.mockResolvedValue({
+      user: { id: "user-a" },
+      client: { from: vi.fn().mockReturnValue({ delete: remove }) }
+    });
+    const result = response();
+
+    await libraryHandler({
+      method: "DELETE",
+      headers: { origin: "http://localhost:5173", "content-type": "application/json", "x-banime-user": "user-a" },
+      body: { animeIds: [42, 43] }
+    } as unknown as ApiRequest, result as never);
+
+    expect(remove).toHaveBeenCalledOnce();
+    expect(eqUser).toHaveBeenCalledWith("user_id", "user-a");
+    expect(inAnime).toHaveBeenCalledWith("anime_id", [42, 43]);
+    expect(result.statusCode).toBe(200);
+    expect(result.body).toBe('{"removed":2}');
+  });
+
+  it.each([
+    { ids: [42, "43"], status: 400 },
+    { ids: Array.from({ length: 101 }, (_, index) => index + 1), status: 413 }
+  ])("rejects malformed or excessive deletion batches before querying ($status)", async ({ ids, status }) => {
+    const from = vi.fn();
+    mocks.authenticateRequest.mockResolvedValue({ user: { id: "user-a" }, client: { from } });
+    const result = response();
+
+    await libraryHandler({
+      method: "DELETE",
+      headers: { origin: "http://localhost:5173", "content-type": "application/json", "x-banime-user": "user-a" },
+      body: { animeIds: ids }
+    } as unknown as ApiRequest, result as never);
+
+    expect(from).not.toHaveBeenCalled();
+    expect(result.statusCode).toBe(status);
   });
 
   it("passes the authentication conflict back without performing a mutation", async () => {

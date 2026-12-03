@@ -1,9 +1,13 @@
 import type { ServerResponse } from "node:http";
 import { parseLibraryImport } from "../../src/domain/tracker/import.js";
+import {
+  isLibraryAnimeId,
+  LIBRARY_WRITE_MAX_BYTES,
+  LIBRARY_WRITE_MAX_ITEMS
+} from "../../src/domain/tracker/libraryWriteLimits.js";
 import { toTrackedAnimeRow } from "../../src/services/supabase/trackedAnimeRow.js";
 import {
   ApiError,
-  enforceAuthRateLimit,
   readJson,
   requireMethod,
   requireSameOrigin,
@@ -11,6 +15,7 @@ import {
   sendJson,
   type ApiRequest
 } from "../_lib/http.js";
+import { enforceLibraryWriteLimit, removeLibraryItems } from "../_lib/libraryWrites.js";
 import { authenticateRequest } from "../_lib/supabase.js";
 
 const DEFAULT_LIBRARY_PAGE_SIZE = 250;
@@ -28,8 +33,8 @@ export default async function handler(
   response: ServerResponse
 ) {
   try {
-    requireMethod(request, ["GET", "PUT"]);
-    if (request.method === "PUT") requireSameOrigin(request);
+    requireMethod(request, ["GET", "PUT", "DELETE"]);
+    if (request.method !== "GET") requireSameOrigin(request);
     const auth = await authenticateRequest(request, response);
 
     if (request.method === "GET") {
@@ -70,21 +75,26 @@ export default async function handler(
       return;
     }
 
-    await enforceAuthRateLimit(request, "library-write", {
-      limit: 60,
-      ipLimit: 180,
-      windowSeconds: 60,
-      subject: auth.user.id
-    });
-    const body = await readJson(request, 512 * 1024);
+    await enforceLibraryWriteLimit(request, auth.user.id);
+    const body = await readJson(request, LIBRARY_WRITE_MAX_BYTES);
+    const property = request.method === "DELETE" ? "animeIds" : "items";
     const source = Array.isArray(body)
       ? body
-      : typeof body === "object" && body !== null && "items" in body
-        ? (body as { items?: unknown }).items
+      : typeof body === "object" && body !== null
+        ? (body as Record<string, unknown>)[property]
         : undefined;
-    if (Array.isArray(source) && source.length > 100) {
-      throw new ApiError(413, "Cloud sync batches cannot exceed 100 items.");
+    if (Array.isArray(source) && source.length > LIBRARY_WRITE_MAX_ITEMS) {
+      throw new ApiError(413, `Cloud sync batches cannot exceed ${LIBRARY_WRITE_MAX_ITEMS} items.`);
     }
+    if (request.method === "DELETE") {
+      if (!Array.isArray(source) || !source.length || !source.every(isLibraryAnimeId)) {
+        throw new ApiError(400, "Anime IDs are invalid.");
+      }
+      await removeLibraryItems(auth.client, auth.user.id, source);
+      sendJson(response, 200, { removed: source.length });
+      return;
+    }
+
     const items = parseLibraryImport(body);
     const { error } = await auth.client
       .from("tracked_anime")
