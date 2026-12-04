@@ -1,9 +1,9 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { configureTenraiRequestGate, tenraiGet } from "./client";
+import { tenraiGet } from "./client";
 
 describe("Tenrai client response limits", () => {
   afterEach(() => {
-    configureTenraiRequestGate(undefined);
+    vi.useRealTimers();
     vi.unstubAllGlobals();
   });
 
@@ -50,30 +50,25 @@ describe("Tenrai client response limits", () => {
     );
   });
 
-  it("skips the request gate when a queued request has been cancelled", async () => {
-    const gateResolvers: Array<() => void> = [];
-    const gate = vi.fn(
-      () => new Promise<void>((resolve) => gateResolvers.push(resolve))
-    );
+  it("does not fetch a cancelled queued request", async () => {
+    vi.useFakeTimers();
     const fetchMock = vi.fn().mockResolvedValue(
       new Response("{}", { status: 200 })
     );
     vi.stubGlobal("fetch", fetchMock);
-    configureTenraiRequestGate(gate);
 
     const first = tenraiGet("/active-queue-test");
-    await vi.waitFor(() => expect(gate).toHaveBeenCalledTimes(1));
+    await vi.runAllTimersAsync();
+    await expect(first).resolves.toEqual({});
 
     const controller = new AbortController();
-    const cancelled = tenraiGet("/cancelled-queue-test", {
+    const cancelled = expect(tenraiGet("/cancelled-queue-test", {
       signal: controller.signal
-    });
+    })).rejects.toMatchObject({ name: "AbortError" });
+    await vi.advanceTimersByTimeAsync(0);
     controller.abort();
-    gateResolvers[0]();
 
-    await expect(first).resolves.toEqual({});
-    await expect(cancelled).rejects.toMatchObject({ name: "AbortError" });
-    expect(gate).toHaveBeenCalledTimes(1);
+    await cancelled;
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 });

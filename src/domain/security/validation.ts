@@ -103,7 +103,3 @@ export function truncateExternalText(value: string, maxLength: number) {
   }
   return `${withoutUnsafeControls.slice(0, Math.max(0, maxLength - 3))}...`;
 }
-
-export function escapePostgresLikePattern(value: string) {
-  return value.replace(/[\\%_]/g, (character) => `\\${character}`);
-}

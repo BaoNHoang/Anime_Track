@@ -52,7 +52,6 @@ export const LogOut = (props: NamedIconProps) => <Icon {...props}><path d="M14 4
 export const MailCheck = (props: NamedIconProps) => <Icon {...props}><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6m-5 9 1.5 1.5L20 14"/></Icon>;
 export const Map = (props: NamedIconProps) => <Icon {...props}><path d="m3 6 6-3 6 3 6-3v15l-6 3-6-3-6 3V6Zm6-3v15m6-12v15"/></Icon>;
 export const MessageCircle = (props: NamedIconProps) => <Icon {...props}><path d="M20 11.5a8 8 0 0 1-9.2 7.9L5 21l1.6-4.2A8 8 0 1 1 20 11.5Z"/></Icon>;
-export const MessageSquare = (props: NamedIconProps) => <Icon {...props}><path d="M4 4h16v13H9l-5 4V4Z"/></Icon>;
 export const Moon = (props: NamedIconProps) => <Icon {...props}><path d="M19.5 15.5A8 8 0 0 1 8.5 4.5a8 8 0 1 0 11 11Z"/></Icon>;
 export const Newspaper = (props: NamedIconProps) => <Icon {...props}><path d="M5 4h14v16H5a2 2 0 0 1-2-2V7h2"/><path d="M8 8h8m-8 4h3m2 0h3m-8 4h3m2 0h3"/></Icon>;
 export const Play = (props: NamedIconProps) => <Icon {...props}><path d="m8 5 11 7-11 7V5Z"/></Icon>;

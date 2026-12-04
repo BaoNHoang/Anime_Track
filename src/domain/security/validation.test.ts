@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  escapePostgresLikePattern,
   hasUnsafeControlCharacters,
   safeExternalUrl,
   safeAnimeImageUrl,
@@ -41,11 +40,5 @@ describe("security validation", () => {
     expect(hasUnsafeControlCharacters("unsafe\u0000text")).toBe(true);
     expect(truncateExternalText("a\u202Eb", 10)).toBe("ab");
     expect(truncateExternalText("123456789", 8)).toBe("12345...");
-  });
-
-  it("escapes wildcard characters used by ILIKE", () => {
-    expect(escapePostgresLikePattern("100%_match\\test")).toBe(
-      "100\\%\\_match\\\\test"
-    );
   });
 });

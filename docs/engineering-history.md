@@ -1,5 +1,9 @@
 # Banime Engineering History
 
+Banime retired its ChatGPT MCP integration on December 3, 2026. Earlier
+architecture notes and entries document that integration as it existed at
+the time. See the [README](../README.md) for the supported deployment setup.
+
 This document is the durable development record for Banime. It describes the
 current architecture, data flows, development workflow, engineering decisions,
 verification evidence, known limitations, and chronological project history.
