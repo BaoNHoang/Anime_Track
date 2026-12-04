@@ -3950,8 +3950,7 @@ p {
 
 .settings-card__content > .button,
 .settings-card__content > .status-pill,
-.settings-card__content > .settings-hint,
-.settings-card__content > .settings-code {
+.settings-card__content > .settings-hint {
   margin-top: 13px;
 }
 
@@ -4009,19 +4008,6 @@ p {
   border: 1px solid var(--border);
   border-radius: 7px;
   background: var(--canvas);
-}
-
-.settings-code {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  overflow-wrap: anywhere;
-  padding: 9px 10px;
-  border: 1px solid var(--border);
-  border-radius: 7px;
-  color: var(--ink);
-  background: var(--canvas);
-  font-size: 10px;
 }
 
 .status-pill {

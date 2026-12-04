@@ -1,9 +1,0 @@
-node_modules
-dist
-coverage
-mcp-dist
-.git
-.env
-.env.local
-.env.mcp.local
-npm-debug.log

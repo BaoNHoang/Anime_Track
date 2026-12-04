@@ -268,7 +268,7 @@ rows through Supabase's Data API under the current RLS policy.
   permanently delete their account and associated profile, library, and profile
   media from the account controls.
 
-### Portability, installation, and integrations
+### Portability and installation
 
 - MyAnimeList XML exports can be imported. Banime checkpoints the parsed list
   before enriching it with current Tenrai posters and metadata, so a partial
@@ -287,10 +287,6 @@ rows through Supabase's Data API under the current RLS policy.
 - Anime-inspired background presets for Attack on Titan, One Piece, and Demon
   Slayer replace the rotating seasonal backdrop with original scenery and a
   matching palette. The chosen look persists on this device.
-- The separate MCP server can let an approved ChatGPT connection search anime,
-  load details and news, read or update the authenticated library, and produce
-  recommendation candidates. MCP library access uses the caller's Supabase
-  identity and the same row-level security rules as the app.
 
 ### Route map
 
@@ -382,7 +378,6 @@ Production verification:
 npm run build
 npm run lint
 npm run api:check
-npm run mcp:check
 npm test
 ```
 
@@ -560,92 +555,7 @@ activity can prevent an inactivity pause, but a paid plan is the appropriate
 choice when production availability must be guaranteed. See Supabase's
 [Project Pausing guide](https://supabase.com/docs/guides/platform/free-project-pausing).
 
-## Connect ChatGPT with MCP
-
-Banime includes a separate Streamable HTTP MCP server under `mcp/`. Public
-Tenrai tools can search anime, load details, and pull title news. Library tools
-use Supabase OAuth and the existing row-level security policies.
-
-Available tools:
-
-- `search_anime`
-- `get_anime_details`
-- `get_anime_news`
-- `get_library`
-- `add_to_library`
-- `update_library_item`
-- `remove_from_library`
-- `get_recommendation_candidates`
-
-### Run the MCP server locally
-
-Copy `.env.mcp.example` to `.env.mcp.local`, add the same Supabase project URL
-and publishable key used by the PWA, then run:
-
-```bash
-npm run mcp:dev
-```
-
-The default endpoint is `http://localhost:8787/mcp`. ChatGPT requires a public
-HTTPS endpoint, so local execution is for development and MCP client tests.
-
-### Deploy and authorize it
-
-1. Deploy Banime over HTTPS with the account server variables.
-2. Deploy `Dockerfile.mcp` as a separate public web service. `render.yaml` is
-   included as one option.
-3. Set `MCP_PUBLIC_URL` to the complete public `/mcp` URL.
-4. Set `MCP_TRUST_PROXY=true` only when the service is behind a trusted proxy
-   that replaces `X-Forwarded-For` and `X-Forwarded-Host`.
-5. Set `MCP_ALLOWED_ORIGINS` to the exact Banime web origins that may call the
-   endpoint. Do not use `*`.
-6. Add a cookie-aware MCP consent endpoint before enabling the Supabase OAuth
-   2.1 server. The previous browser-token consent route has been removed so it
-   cannot bypass the account cookie boundary.
-7. In Supabase Auth, enable the OAuth 2.1 server.
-8. Enable dynamic client registration, or register the ChatGPT OAuth client
-   manually.
-9. Add `VITE_MCP_URL` to the PWA deployment and rebuild it.
-10. In ChatGPT, open **Settings > Apps & Connectors > Advanced settings**,
-   enable developer mode, create an app, and enter the public MCP URL.
-11. Connect the app and approve access on Banime's consent page.
-
-For production, use a Supabase access-token hook to issue a resource-specific
-audience and set the same value in `MCP_EXPECTED_AUDIENCE`. Until that is
-configured, leave `MCP_EXPECTED_AUDIENCE` unset. RLS still limits every token
-to its own user's rows.
-
-Official setup references:
-
-- [OpenAI Apps SDK MCP server guide](https://developers.openai.com/apps-sdk/build/mcp-server)
-- [Connect an MCP server to ChatGPT](https://developers.openai.com/apps-sdk/deploy/connect-chatgpt)
-- [OpenAI Apps SDK authentication](https://developers.openai.com/apps-sdk/build/auth)
-- [Supabase MCP OAuth authentication](https://supabase.com/docs/guides/auth/oauth-server/mcp-authentication)
-
-### MCP security controls
-
-The public MCP edge applies:
-
-- Exact host and optional browser-origin allow lists
-- Per-IP request limits and additional hashed-token limits
-- A separate tool-call quota
-- A shared Tenrai budget capped at 120 requests per minute
-- A 64 KiB JSON body cap and 16 KiB header cap by default
-- Strict JSON content type, method, encoding, and URL-path checks
-- Concurrent request, header, request, and upstream timeouts
-- Strict Zod schemas that reject unknown keys, control characters, oversized
-  text, invalid IDs, and invalid numeric ranges
-- Generic client errors so Supabase and internal details are not leaked
-- Supabase JWT issuer, authenticated-role, signature/expiry, and optional
-  audience checks
-- Parameterized Supabase/PostgREST filters with escaped `ILIKE` wildcards
-- RLS enforcement using the caller's token rather than a service-role key
-
-Rate limits default to in-memory counters, which are suitable for one MCP
-process. For multiple replicas, configure `UPSTASH_REDIS_REST_URL` and
-`UPSTASH_REDIS_REST_TOKEN`. This shares request, tool, and Tenrai limits across
-all replicas. The server fails closed with `503` when a configured distributed
-rate-limit store is unavailable.
+### Deployment security
 
 The PWA deployment files add CSP, HSTS, frame blocking, MIME sniffing
 protection, referrer controls, and a restrictive permissions policy. The
@@ -694,17 +604,13 @@ title filter URL unless a stable mapping is added later.
 Recommended production layout:
 
 1. TLS/WAF or hosting proxy
-2. One or more stateless Banime MCP containers
+2. The Banime PWA and same-origin Vercel API functions
 3. Upstash Redis for distributed rate limits
 4. Supabase Auth/Postgres with RLS
 5. Tenrai as the read-only catalog source
 
-The MCP transport is stateless, so replicas do not require sticky sessions.
-The Supabase verifier client is reused within each process, library reads are
-paginated, and Postgres has user/status/date/type/score/title indexes. Keep the
-shared Tenrai limiter enabled when adding replicas; otherwise each replica
-would multiply traffic against Tenrai's public 4-per-second and 120-per-minute
-limits.
+Library reads are paginated, and Postgres has user, status, date, type, score,
+and title indexes. The browser caches and throttles Tenrai requests.
 
 Operational scaling still requires edge DDoS protection, request metrics,
 central logs with token redaction, alerts, database connection monitoring, and
@@ -744,8 +650,6 @@ when deployed to Vercel or Netlify.
 - `src/features`: Dashboard, discovery, news, library, details, stats, and settings
 - `src/components`: Shared presentation components
 - `docs`: Engineering history and long-form project records
-- `mcp`: Streamable HTTP server, OAuth token validation, tool registration,
-  Supabase library repository, and recommendation ranking
 
 Tenrai is read-only. Personal tracking data is never sent to Tenrai or
 MyAnimeList.

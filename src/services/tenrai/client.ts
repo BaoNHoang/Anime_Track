@@ -8,7 +8,6 @@ type CacheStorageTarget = "session" | "local";
 
 let requestQueue = Promise.resolve();
 let lastRequestStartedAt = 0;
-let externalRequestGate: (() => Promise<void>) | undefined;
 const responseCache = new Map<
   string,
   { expiresAt: number; value: unknown }
@@ -67,12 +66,6 @@ export class TenraiApiError extends Error {
   }
 }
 
-export function configureTenraiRequestGate(
-  gate: (() => Promise<void>) | undefined
-) {
-  externalRequestGate = gate;
-}
-
 async function readBoundedJson<T>(response: Response): Promise<T> {
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
@@ -124,8 +117,6 @@ function waitForAbortableDelay(ms: number, signal?: AbortSignal) {
 }
 
 async function waitForRateLimit(signal?: AbortSignal) {
-  signal?.throwIfAborted();
-  await externalRequestGate?.();
   signal?.throwIfAborted();
   const waitTime = Math.max(
     0,

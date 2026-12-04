@@ -507,7 +507,7 @@ create index if not exists tracked_anime_title_ilike_idx
   on public.tracked_anime
   using gin (anime_title extensions.gin_trgm_ops);
 
--- Serialize new titles for each account so simultaneous API, MCP, and direct
+-- Serialize new titles for each account so simultaneous Banime and direct
 -- Data API writes cannot race past the same 5,000-title library quota. An
 -- upsert of an existing title remains valid even when a legacy library is full.
 create or replace function public.enforce_tracked_anime_quota()
