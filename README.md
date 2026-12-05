@@ -62,10 +62,9 @@ does not scrape providers or host episodes.
 ### Streaming availability and notification troubleshooting
 
 Every title drawer has a **Where to watch** section populated only from the
-catalog's official provider URLs. Set a viewing region in **Settings**; it
-labels the availability context but does not override the provider's own
-territory, subscription, subtitle, or dub catalog. Banime shows audio details
-only when a provider/catalog supplies them, so it never guesses sub/dub access.
+catalog's official provider URLs. Availability can vary by provider,
+subscription, and region. Banime shows audio details when the catalog supplies
+them.
 
 On a supported HTTPS browser, choose **Notifications → Enable device
 notifications** to subscribe that browser or installed app. A Supabase job
@@ -587,17 +586,8 @@ retrying rather than removing the checks.
 
 ### Watch links
 
-Banime does not host or embed anime episodes. Library cards and anime detail
-pages can open an external search or availability page for the selected title.
-The current provider is stored per browser in Settings. Default providers are
-Anikoto, JustWatch, and Crunchyroll. Anikoto is the default provider and opens
-its filter page for the selected title.
-
-To rotate providers later, update `WATCH_PROVIDERS` in
-`src/domain/watch/providers.ts`. Keep providers to authorized search or
-availability destinations. Direct Anikoto episode links like
-`/watch/{slug}/ep-1` require Anikoto's internal slug or ID, so Banime uses the
-title filter URL unless a stable mapping is added later.
+The anime detail drawer links to official streaming destinations supplied
+by the catalog.
 
 ### Scaling model
 
@@ -639,7 +629,6 @@ when deployed to Vercel or Netlify.
 - `src/domain`: Framework-independent anime, news, and tracker models
 - `src/domain/recommendations`: Deterministic, local recommendation ranking
 - `src/domain/account`: Profile appearance and bounded favorites models
-- `src/domain/watch`: Watch-provider registry and search-link builder
 - `src/services/tenrai`: Tenrai DTOs, mapping, throttling, news, and API access
 - `src/services/storage`: Local tracker/profile records, notification storage,
   account session hint, owner-scoped IndexedDB cache, and legacy migration

@@ -4,7 +4,6 @@ import {
   Download,
   Info,
   Moon,
-  PlayCircle,
   RefreshCw,
   SlidersHorizontal,
   Smartphone,
@@ -28,8 +27,6 @@ import type { ScoreScale, ScoreStep } from "../../domain/tracker/score";
 import { usePwaInstall } from "../../hooks/usePwaInstall";
 import { useTheme } from "../../app/providers/useTheme";
 import { useTracker } from "../../app/providers/useTracker";
-import { useWatchProvider } from "../../app/providers/useWatchProvider";
-import { getStreamingRegionLabel, STREAMING_REGIONS } from "../../domain/watch/providers";
 import { enrichTrackedAnimeFromTenrai } from "../../services/tenrai/trackerEnrichment";
 import {
   disablePushNotifications,
@@ -47,7 +44,6 @@ export function SettingsPage() {
   const scoreScale = user?.scoreScale ?? localProfile.scoreScale;
   const { canInstall, installed, install, isIos } = usePwaInstall();
   const { theme, setTheme, colorScheme, setColorScheme, animeTheme, holidaySeason, setAnimeTheme } = useTheme();
-  const { region, setRegion } = useWatchProvider();
   const { lastChecked, intervalMinutes } = useAppUpdateStatus();
   const importInput = useRef<HTMLInputElement>(null);
   const importAbort = useRef<AbortController | undefined>(undefined);
@@ -458,33 +454,6 @@ export function SettingsPage() {
               additional copy, so tracking remains responsive and usable
               during temporary connection problems.
             </p>
-          </div>
-        </article>
-
-        <article className="settings-card">
-          <span className="settings-card__icon">
-            <PlayCircle size={22} />
-          </span>
-          <div className="settings-card__content">
-            <h2>Streaming region</h2>
-            <p>
-              Choose the region used to label official availability. Catalog
-              links are provider-supplied; language and catalog access can vary.
-            </p>
-            <label className="field settings-select">
-              <span>Viewing availability for</span>
-              <select
-                value={region}
-                onChange={(event) => setRegion(event.target.value)}
-              >
-                {STREAMING_REGIONS.map(([id, label]) => (
-                  <option value={id} key={id}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <p className="settings-hint">Availability displayed for {getStreamingRegionLabel(region)}.</p>
           </div>
         </article>
 
