@@ -168,9 +168,8 @@ function nextAt(row: TrackedRow, from: Date) {
 function releasedEpisodes(row: TrackedRow, since: Date, now: Date) {
   if (row.tracking_status !== "watching" && row.tracking_status !== "plan_to_watch") return [];
   const preference = row.release_mode;
-  // Without an authoritative schedule, do not claim an episode number or
-  // finale. A generic release notice is more honest and still useful.
-  if (preference === "finale_only") return [];
+  // Older library rows can still carry the retired, silent preference.
+  if (preference === "off" || preference === "finale_only") return [];
   if (preference === "dubbed_only" && !/\b(?:english\s+)?dub(?:bed)?\b/i.test(row.broadcast_label ?? "")) return [];
   const results: Array<{ id: string; animeId: number; title: string; imageUrl: string; releasedAt: string; episode?: number }> = [];
   let cursor = since;

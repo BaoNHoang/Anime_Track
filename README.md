@@ -204,11 +204,10 @@ rows through Supabase's Data API under the current RLS policy.
   do not reappear.
 - A notification opens the related anime detail drawer. Individual alerts can
   be cleared with a check action, or all alerts can be cleared together.
-- Each tracked title can use Every episode, Finale only, or Dubbed releases
-  only. The preference is stored in that title's validated tracker record and
+- Each tracked title can use Every episode, Dubbed releases only, or Off.
+  Previously saved finale-only preferences are treated as Off. The preference
   follows the same account sync as episode progress. Episode alerts use the
-  catalog's weekly broadcast schedule. Finale alerts require a known episode
-  total. Dubbed-only mode
+  catalog's weekly broadcast schedule. Dubbed-only mode
   suppresses original-broadcast alerts and can alert only when the catalog
   explicitly marks a schedule as dubbed.
 - Release checks run when Banime opens and when a background tab becomes visible

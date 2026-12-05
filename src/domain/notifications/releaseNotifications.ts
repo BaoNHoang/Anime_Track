@@ -1,5 +1,5 @@
 import { getNextAiringAt } from "../anime/airing";
-import type { TrackedAnime, TrackingStatus } from "../tracker/types";
+import { normalizeReleaseNotificationMode, type TrackedAnime, type TrackingStatus } from "../tracker/types";
 
 const MAX_RELEASES_PER_CHECK = 100;
 
@@ -107,7 +107,8 @@ export function findReleasedAnime(
       return [];
     }
 
-    const preference = item.releaseNotificationMode ?? "every_episode";
+    const preference = normalizeReleaseNotificationMode(item.releaseNotificationMode);
+    if (preference === "off") return [];
     if (preference === "dubbed_only" && !isDubbedRelease(item)) return [];
 
     const notifications: ReleaseNotification[] = [];
@@ -116,7 +117,6 @@ export function findReleasedAnime(
       const releasedAt = getNextAiringAt(item.anime, cursor);
       if (!releasedAt || releasedAt.getTime() > now.getTime()) break;
       cursor = new Date(releasedAt.getTime() + 1);
-      if (preference === "finale_only") continue;
 
       notifications.push({
         id: `${item.anime.id}:release:${releasedAt.toISOString()}`,

@@ -85,11 +85,11 @@ describe("parseLibraryImport", () => {
     ).toThrow("invalid episode history");
   });
 
-  it("validates and preserves release notification preferences", () => {
+  it("maps retired finale alerts to Off and rejects unknown preferences", () => {
     const [parsed] = parseLibraryImport({
       items: [{ ...item, releaseNotificationMode: "finale_only" }]
     });
-    expect(parsed.releaseNotificationMode).toBe("finale_only");
+    expect(parsed.releaseNotificationMode).toBe("off");
 
     expect(() => parseLibraryImport({
       items: [{ ...item, releaseNotificationMode: "sometimes" }]

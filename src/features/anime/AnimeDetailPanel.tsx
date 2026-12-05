@@ -17,6 +17,7 @@ import {
   STATUS_LABELS,
   TRACKING_STATUSES,
   MAX_TRACKER_NOTES_LENGTH,
+  normalizeReleaseNotificationMode,
   type ReleaseNotificationMode,
   type TrackingStatus
 } from "../../domain/tracker/types";
@@ -351,9 +352,9 @@ export function AnimeDetailPanel() {
                 </select>
               </label>
               <label className="field">
-                <span>Release notifications</span>
+                <span>Episode alerts</span>
                 <select
-                  value={tracked.releaseNotificationMode ?? "every_episode"}
+                  value={normalizeReleaseNotificationMode(tracked.releaseNotificationMode) ?? "every_episode"}
                   onChange={(event) =>
                     updateAnime(anime.id, {
                       releaseNotificationMode:
