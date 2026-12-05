@@ -7,10 +7,9 @@ import {
 } from "../security/validation.js";
 import { mergeTrackedAnime } from "./merge.js";
 import {
-  RELEASE_NOTIFICATION_MODES,
+  normalizeReleaseNotificationMode,
   MAX_TRACKER_NOTES_LENGTH,
   TRACKING_STATUSES,
-  type ReleaseNotificationMode,
   type TrackedAnime,
   type TrackingStatus
 } from "./types.js";
@@ -322,16 +321,8 @@ function parseTrackedAnime(value: unknown, index: number): TrackedAnime {
   const previousWatches = value.previousWatches === undefined
     ? undefined
     : parsePreviousWatches(value.previousWatches, index, anime.episodes);
-  const releaseNotificationMode = value.releaseNotificationMode;
-  if (
-    releaseNotificationMode !== undefined &&
-    (
-      typeof releaseNotificationMode !== "string" ||
-      !RELEASE_NOTIFICATION_MODES.includes(
-        releaseNotificationMode as ReleaseNotificationMode
-      )
-    )
-  ) {
+  const releaseNotificationMode = normalizeReleaseNotificationMode(value.releaseNotificationMode);
+  if (value.releaseNotificationMode !== undefined && releaseNotificationMode === undefined) {
     throw new LibraryImportError(
       `Item ${index + 1} has an invalid release notification preference.`
     );
@@ -346,8 +337,7 @@ function parseTrackedAnime(value: unknown, index: number): TrackedAnime {
     ...(episodeHistory ? { episodeHistory } : {}),
     ...(previousWatches ? { previousWatches } : {}),
     ...(completedAt ? { completedAt } : {}),
-    releaseNotificationMode:
-      releaseNotificationMode as ReleaseNotificationMode | undefined,
+    releaseNotificationMode,
     userScore,
     customLists: value.customLists === undefined ? undefined :
       [...new Set(stringArray(value.customLists, "Custom lists")

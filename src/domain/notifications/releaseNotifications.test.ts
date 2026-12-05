@@ -137,18 +137,11 @@ describe("findReleasedAnime", () => {
     expect(notifications).toHaveLength(1);
   });
 
-  it("waits for an authoritative schedule before notifying finale-only followers", () => {
-    const finaleAnime = {
-      ...anime,
-      episodes: 2,
-      startDate: "2026-06-04T13:00:00.000Z"
-    };
+  it.each(["off", "finale_only"])("skips episode alerts for %s", (preference) => {
     const notifications = findReleasedAnime(
       [{
         ...tracked(),
-        anime: finaleAnime,
-        progress: 1,
-        releaseNotificationMode: "finale_only"
+        releaseNotificationMode: preference as TrackedAnime["releaseNotificationMode"]
       }],
       "2026-06-11T12:55:00.000Z",
       new Date("2026-06-11T13:05:00.000Z")

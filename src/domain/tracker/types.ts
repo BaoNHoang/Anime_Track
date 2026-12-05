@@ -14,20 +14,25 @@ export type TrackingStatus = (typeof TRACKING_STATUSES)[number];
 
 export const RELEASE_NOTIFICATION_MODES = [
   "every_episode",
-  "finale_only",
-  "dubbed_only"
+  "dubbed_only",
+  "off"
 ] as const;
 
 export type ReleaseNotificationMode =
   (typeof RELEASE_NOTIFICATION_MODES)[number];
+
+export function normalizeReleaseNotificationMode(value: unknown): ReleaseNotificationMode | undefined {
+  if (value === "finale_only") return "off";
+  return RELEASE_NOTIFICATION_MODES.find((mode) => mode === value);
+}
 
 export const RELEASE_NOTIFICATION_LABELS: Record<
   ReleaseNotificationMode,
   string
 > = {
   every_episode: "Every episode",
-  finale_only: "Finale only",
-  dubbed_only: "Dubbed releases only"
+  dubbed_only: "Dubbed releases only",
+  off: "Off"
 };
 
 export interface EpisodeWatch {
