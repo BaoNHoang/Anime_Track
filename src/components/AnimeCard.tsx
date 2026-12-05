@@ -6,7 +6,7 @@ import { useTracker } from "../app/providers/useTracker";
 import { useAuthPrompt } from "../app/providers/useAuthPrompt";
 import { ImageWithFallback } from "./ImageWithFallback";
 
-export function AnimeCard({ anime, quickAdd = true }: { anime: Anime; quickAdd?: boolean }) {
+export function AnimeCard({ anime }: { anime: Anime }) {
   const { openAnime } = useAnimePanel();
   const { addAnime, canManage, getTracked } = useTracker();
   const { requestSignIn } = useAuthPrompt();
@@ -52,7 +52,7 @@ export function AnimeCard({ anime, quickAdd = true }: { anime: Anime; quickAdd?:
                 ? `${anime.episodes} eps`
                 : anime.status}
           </span>
-          {quickAdd && <button
+          <button
             className={`quick-add${tracked ? " is-added" : ""}`}
             onClick={() => {
               if (!canManage) {
@@ -73,7 +73,7 @@ export function AnimeCard({ anime, quickAdd = true }: { anime: Anime; quickAdd?:
             }
           >
             {tracked ? <Check size={16} /> : <Plus size={16} />}
-          </button>}
+          </button>
         </div>
       </div>
     </article>
