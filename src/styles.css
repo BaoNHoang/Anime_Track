@@ -1544,8 +1544,6 @@ p {
 .rewatch-controls > p { margin: 0; font-size: 12px; line-height: 1.5; color: var(--muted); }
 .rewatch-controls summary { cursor: pointer; font-size: 12px; }
 .rewatch-controls li { margin-top: 7px; font-size: 11px; color: var(--muted); }
-.custom-list-heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
-.custom-list-heading h2 { margin: 0; }
 
 .home-section {
   display: grid;
