@@ -15,21 +15,10 @@ export interface AccountUser {
   favorites: ProfileFavorites;
 }
 
-export interface PasskeyMetadata {
-  id: string;
-  friendly_name?: string;
-  created_at: string;
-  last_used_at?: string;
-}
-
 interface ApiResult {
   error?: string;
   message?: string;
   user?: AccountUser | null;
-  challengeId?: string;
-  options?: Record<string, unknown>;
-  passkey?: PasskeyMetadata;
-  passkeys?: PasskeyMetadata[];
 }
 
 async function request(
@@ -104,13 +93,6 @@ export const accountApi = {
       method: "POST",
       body: { email, code, password }
     }),
-  startPasskeySignIn: () =>
-    request("/api/auth/passkey-auth-start", { method: "POST" }),
-  verifyPasskeySignIn: (challengeId: string, credential: unknown) =>
-    request("/api/auth/passkey-auth-verify", {
-      method: "POST",
-      body: { challengeId, credential }
-    }),
   forUser: accountActions
 };
 
@@ -120,19 +102,6 @@ function accountActions(expectedUserId?: string) {
     return request(path, { ...options, expectedUserId });
   }
   return {
-    startPasskeyRegistration: () =>
-      send("/api/auth/passkey-register-start", { method: "POST" }),
-    verifyPasskeyRegistration: (challengeId: string, credential: unknown) =>
-      send("/api/auth/passkey-register-verify", {
-        method: "POST",
-        body: { challengeId, credential }
-      }),
-    listPasskeys: () => send("/api/auth/passkeys"),
-    deletePasskey: (passkeyId: string) =>
-      send("/api/auth/passkey-delete", {
-        method: "POST",
-        body: { passkeyId }
-      }),
     signOutOtherSessions: () =>
       send("/api/auth/sessions-others", { method: "POST" }),
     updateUsername: (username: string) =>

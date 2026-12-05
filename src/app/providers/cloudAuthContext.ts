@@ -1,8 +1,5 @@
 import { createContext } from "react";
-import type {
-  AccountUser,
-  PasskeyMetadata
-} from "../../services/account/accountApi";
+import type { AccountUser } from "../../services/account/accountApi";
 import type { ProfileFavorites } from "../../domain/account/favorites";
 import type { ScoreScale, ScoreStep } from "../../domain/tracker/score";
 
@@ -13,7 +10,6 @@ export interface AuthActionResult {
 
 export interface CloudAuthContextValue {
   configured: boolean;
-  passkeysEnabled: boolean;
   initialized: boolean;
   likelyAuthenticated: boolean;
   user?: AccountUser;
@@ -34,13 +30,6 @@ export interface CloudAuthContextValue {
     code: string,
     password: string
   ) => Promise<AuthActionResult>;
-  signInWithPasskey: () => Promise<AuthActionResult>;
-  addPasskey: () => Promise<AuthActionResult>;
-  listPasskeys: () => Promise<{
-    error?: string;
-    passkeys: PasskeyMetadata[];
-  }>;
-  removePasskey: (passkeyId: string) => Promise<AuthActionResult>;
   signOutOtherSessions: () => Promise<AuthActionResult>;
   updateUsername: (username: string) => Promise<AuthActionResult>;
   updateAvatar: (avatarId: string) => Promise<AuthActionResult>;

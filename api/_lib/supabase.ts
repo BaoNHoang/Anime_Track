@@ -58,8 +58,7 @@ export function createPublicClient(options: {
       detectSessionInUrl: false,
       persistSession: Boolean(options.storage),
       flowType: options.flowType ?? "implicit",
-      storage: options.storage,
-      experimental: { passkey: true }
+      storage: options.storage
     }
   });
 }
@@ -78,8 +77,7 @@ export function createAdminClient() {
     auth: {
       autoRefreshToken: false,
       detectSessionInUrl: false,
-      persistSession: false,
-      experimental: { passkey: true }
+      persistSession: false
     }
   });
 }

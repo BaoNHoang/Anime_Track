@@ -14,7 +14,6 @@ test("selects themed avatars and keeps them after reload", async ({ page }) => {
     avatarId = body.avatarId;
     await route.fulfill({ json: { user: user() } });
   });
-  await page.route("**/api/auth/passkeys", (route) => route.fulfill({ json: { passkeys: [] } }));
   await page.route("**/api/library/summary", (route) => route.fulfill({ json: { summary: {} } }));
   await page.route("**/api/library?*", (route) => route.fulfill({ json: { items: [], total: 0 } }));
 

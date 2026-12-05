@@ -22,9 +22,6 @@ import type { ScoreScale, ScoreStep } from "../../domain/tracker/score";
 
 const accountAuthEnabled =
   import.meta.env.VITE_ACCOUNT_AUTH_ENABLED === "true";
-const passkeyAuthEnabled =
-  accountAuthEnabled && import.meta.env.VITE_PASSKEY_AUTH_ENABLED === "true";
-
 export function CloudAuthProvider({ children }: PropsWithChildren) {
   const [user, setUser] = useState<AccountUser>();
   const [initialized, setInitialized] = useState(!accountAuthEnabled);
@@ -147,66 +144,6 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
     [run]
   );
 
-  const signInWithPasskey = useCallback(async (): Promise<AuthActionResult> => {
-    try {
-      const start = await accountApi.startPasskeySignIn();
-      if (start.error || !start.challengeId || !start.options) {
-        return { error: start.error ?? "Passkey sign-in could not start." };
-      }
-      const { getPasskeyCredential } = await import(
-        "../../services/account/passkeys"
-      );
-      const challengeId = start.challengeId;
-      const credential = await getPasskeyCredential(start.options);
-      return run(() =>
-        accountApi.verifyPasskeySignIn(challengeId, credential)
-      );
-    } catch (error) {
-      return {
-        error: error instanceof Error
-          ? error.message
-          : "Passkey sign-in could not be completed."
-      };
-    }
-  }, [run]);
-
-  const addPasskey = useCallback(async (): Promise<AuthActionResult> => {
-    try {
-      const start = await account.startPasskeyRegistration();
-      if (start.error || !start.challengeId || !start.options) {
-        return { error: start.error ?? "Passkey registration could not start." };
-      }
-      const { createPasskeyCredential } = await import(
-        "../../services/account/passkeys"
-      );
-      const credential = await createPasskeyCredential(start.options);
-      const result = await account.verifyPasskeyRegistration(
-        start.challengeId,
-        credential
-      );
-      return { error: result.error, message: result.message };
-    } catch (error) {
-      return {
-        error: error instanceof Error
-          ? error.message
-          : "Passkey registration could not be completed."
-      };
-    }
-  }, [account]);
-
-  const listPasskeys = useCallback(async () => {
-    const result = await account.listPasskeys();
-    return { error: result.error, passkeys: result.passkeys ?? [] };
-  }, [account]);
-
-  const removePasskey = useCallback(
-    async (passkeyId: string): Promise<AuthActionResult> => {
-      const result = await account.deletePasskey(passkeyId);
-      return { error: result.error, message: result.message };
-    },
-    [account]
-  );
-
   const signOutOtherSessions = useCallback(async (): Promise<AuthActionResult> => {
     const result = await account.signOutOtherSessions();
     return { error: result.error, message: result.message };
@@ -270,7 +207,6 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
   const value = useMemo<CloudAuthContextValue>(
     () => ({
       configured: accountAuthEnabled,
-      passkeysEnabled: passkeyAuthEnabled,
       initialized,
       likelyAuthenticated,
       user,
@@ -280,10 +216,6 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
       resendVerification,
       requestPasswordReset,
       resetPassword,
-      signInWithPasskey,
-      addPasskey,
-      listPasskeys,
-      removePasskey,
       signOutOtherSessions,
       updateUsername,
       updateAvatar,
@@ -300,10 +232,6 @@ export function CloudAuthProvider({ children }: PropsWithChildren) {
       likelyAuthenticated,
       requestPasswordReset,
       resetPassword,
-      signInWithPasskey,
-      addPasskey,
-      listPasskeys,
-      removePasskey,
       signOutOtherSessions,
       updateUsername,
       updateAvatar,
