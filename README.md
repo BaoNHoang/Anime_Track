@@ -245,8 +245,8 @@ rows through Supabase's Data API under the current RLS policy.
   enabled, protected profile, library, settings, and notification routes require
   sign-in, while Home, Discover, News, and legal pages remain public.
 - Account flows include email or username sign-in, Google sign-in, password
-  reset, email verification codes, verification-code resend, passkey sign-in,
-  passkey enrollment and removal, other-session revocation, sign-out, and
+  reset, email verification codes, verification-code resend,
+  other-session revocation, sign-out, and
   permanent account deletion.
 - A sign-up is not considered usable until its email verification code is
   accepted. Passwords, password hashes, and identity tokens are handled by
@@ -382,7 +382,7 @@ npm test
 ## Accounts and cross-device sync
 
 Banime uses Supabase Auth behind same-origin Vercel Functions. Users sign in
-with email/password, Google, or a registered passkey. Supabase creates the
+with email/password or Google. Supabase creates the
 authenticated session and returns an access token and refresh token; Banime
 stores them in `HttpOnly`, `SameSite=Lax` cookies, with `Secure` on the
 production HTTPS site. Browser JavaScript cannot read either cookie.
@@ -411,16 +411,8 @@ Supabase signs the JWT access token. Banime relies on Supabase validation and
 the authenticated token's user identity; library and profile data remain
 owner-scoped by the authenticated user.
 
-Passkey ceremonies use bounded same-origin API requests. The browser completes
-the WebAuthn ceremony with the user's device, and Supabase verifies its
-credential before returning the same access-token and refresh-token session
-pair. The passkey private key stays on the user's device.
-
-Signed-in users can add and remove passkeys from Profile settings and revoke
-all sessions except the current browser. An ordinary sign-out revokes only the
-current browser session. Passkeys are currently an experimental Supabase Auth
-feature and cannot currently be registered by social/SSO-only users, so verify
-the flow after every Supabase SDK upgrade.
+Signed-in users can revoke other sessions from Profile settings. An ordinary
+sign-out revokes the current browser session.
 
 Local mode writes its own browser library immediately. Account mode keeps that
 anonymous local library separate: after sign-in, Banime loads only the signed-in
@@ -455,17 +447,11 @@ interactions responsive.
 6. In Google Cloud, create a Web OAuth client. Add the Supabase callback URL
    shown on the Supabase Google provider page, then enable Google in Supabase
    with that client ID and secret.
-7. In **Authentication > Passkeys**, enable passkey authentication. Set the RP
-   display name to `Banime`, choose the production site's bare hostname as the
-   RP ID, and allow the production origin plus the loopback origin used for
-   local Vercel development. Keep the RP ID stable: changing it invalidates
-   every enrolled passkey.
-8. Copy `.env.example` to `.env.local` for local Vercel development, or add
+7. Copy `.env.example` to `.env.local` for local Vercel development, or add
    the variables in the Vercel project:
 
 ```env
 VITE_ACCOUNT_AUTH_ENABLED=true
-VITE_PASSKEY_AUTH_ENABLED=true
 APP_URL=https://your-banime-domain.example
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_PUBLISHABLE_KEY=your-publishable-key
@@ -474,17 +460,13 @@ UPSTASH_REDIS_REST_URL=https://your-database.upstash.io
 UPSTASH_REDIS_REST_TOKEN=your-upstash-token
 ```
 
-Set `VITE_PASSKEY_AUTH_ENABLED=true` only after the Supabase Passkeys settings
-and relying-party values are configured. Leaving it false hides the passkey UI
-and makes its server endpoints fail closed.
-
-9. Add `http://localhost:3000` and the production account page to the Supabase
+8. Add `http://localhost:3000` and the production account page to the Supabase
    redirect allow list. Set the production Site URL to the deployed origin.
-10. Configure Upstash in production with
+9. Configure Upstash in production with
    `UPSTASH_REDIS_REST_URL` and `UPSTASH_REDIS_REST_TOKEN` so account rate
    limits are shared by every serverless instance. Production account and
    library mutations fail closed when these variables are absent.
-11. Run locally with `npx vercel dev`, then open `/account`.
+10. Run locally with `npx vercel dev`, then open `/account`.
 
 The SQL file is designed to be rerun. It backfills query columns for existing
 rows, creates private user profiles, adds missing constraints and indexes, and
