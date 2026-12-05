@@ -7,7 +7,6 @@ import { AnimePanelProvider } from "./providers/AnimePanelProvider";
 import { CloudAuthProvider } from "./providers/CloudAuthProvider";
 import { TrackerProvider } from "./providers/TrackerProvider";
 import { ThemeProvider } from "./providers/ThemeProvider";
-import { WatchProvider } from "./providers/WatchProvider";
 import { NotificationProvider } from "./providers/NotificationProvider";
 
 const queryClient = new QueryClient({
@@ -115,11 +114,9 @@ export default function App() {
         <CloudAuthProvider>
           <TrackerProvider>
             <NotificationProvider>
-              <WatchProvider>
-                <AnimePanelProvider>
-                  <RouterProvider router={router} />
-                </AnimePanelProvider>
-              </WatchProvider>
+              <AnimePanelProvider>
+                <RouterProvider router={router} />
+              </AnimePanelProvider>
             </NotificationProvider>
           </TrackerProvider>
         </CloudAuthProvider>

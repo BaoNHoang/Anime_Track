@@ -2765,7 +2765,6 @@ p {
 
 .query-controls select,
 .field select,
-.settings-select select,
 .tracking-box .field > input[type="number"] {
   width: 100%;
   height: 40px;
@@ -4466,11 +4465,6 @@ p {
 .form-message--success {
   color: var(--success) !important;
   background: color-mix(in srgb, var(--success) 14%, var(--surface));
-}
-
-.settings-select {
-  max-width: 320px;
-  margin-top: 13px;
 }
 
 .api-note {
