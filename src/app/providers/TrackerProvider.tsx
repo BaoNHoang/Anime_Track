@@ -19,10 +19,6 @@ import {
 import { startRewatch as createRewatch } from "../../domain/tracker/rewatch";
 import { undoEpisodeUpdate } from "../../domain/tracker/undoEpisode";
 import { normalizeStoredUserScore } from "../../domain/tracker/score";
-import {
-  createProfileSummary,
-  type ProfileSummary
-} from "../../domain/tracker/profileSummary";
 import type {
   TrackedAnime,
   TrackingStatus
@@ -51,8 +47,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   >("local");
   const [syncError, setSyncError] = useState<string>();
   const [hydratedUserId, setHydratedUserId] = useState<string>();
-  const [remoteProfileSummary, setRemoteProfileSummary] =
-    useState<{ owner: string; summary: ProfileSummary }>();
+  const [uncachedUserId, setUncachedUserId] = useState<string>();
   const undoToken = useRef(0);
   const importUndoToken = useRef(0);
   const importUndoRef = useRef<{
@@ -75,6 +70,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   const canManage = !configured || Boolean(user && hydratedUserId === user.id);
   const isReady =
     !configured || Boolean(user && hydratedUserId === user.id);
+  const isLoadingUncachedLibrary = Boolean(userId && uncachedUserId === userId && !isReady);
 
   useEffect(() => {
     activeUserIdRef.current = userId;
@@ -92,7 +88,6 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     }
     itemsRef.current = next;
     setItems(next);
-    setRemoteProfileSummary(undefined);
     const activeUserId = activeUserIdRef.current;
     if (activeUserId) {
       void cloudLibraryCache.save(activeUserId, next, verifiedAt);
@@ -179,7 +174,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       void Promise.resolve().then(() => {
         itemsRef.current = [];
         setItems([]);
-        setRemoteProfileSummary(undefined);
+        setUncachedUserId(undefined);
         setHydratedUserId(undefined);
         setSyncStatus("local");
         setSyncError(undefined);
@@ -198,7 +193,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       if (cancelled) return;
       itemsRef.current = [];
       setItems([]);
-      setRemoteProfileSummary(undefined);
+      setUncachedUserId(undefined);
       setHydratedUserId(undefined);
       setSyncStatus("syncing");
       setSyncError(undefined);
@@ -217,22 +212,11 @@ export function TrackerProvider({ children }: PropsWithChildren) {
         }
       }
 
-      let libraryFinished = false;
-      if (!cachedLibrary) {
-        void trackerCloudRepository
-          .getProfileSummary(userId)
-          .then((summary) => {
-            if (!cancelled && !libraryFinished) {
-              setRemoteProfileSummary({ owner: userId, summary });
-            }
-          })
-          .catch(() => undefined);
-      }
+      if (!cachedLibrary) setUncachedUserId(userId);
       const libraryAtRequest = itemsRef.current;
       const libraryPromise = trackerCloudRepository.getAll(userId);
       try {
         const cloudItems = await libraryPromise;
-        libraryFinished = true;
         if (cancelled) return;
         // A response started before a local edit must not undo that edit,
         // including a deletion already acknowledged while this read was pending.
@@ -245,7 +229,6 @@ export function TrackerProvider({ children }: PropsWithChildren) {
         enqueueCloud();
         return;
       } catch (error: unknown) {
-        libraryFinished = true;
         if (cancelled) return;
         setSyncStatus("error");
         setSyncError(
@@ -422,20 +405,13 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     return true;
   }, [canManage, enqueueCloud, saveItems, user]);
 
-  const profileSummary = useMemo(
-    () =>
-      (remoteProfileSummary?.owner === userId ? remoteProfileSummary?.summary : undefined) ??
-      (isReady ? createProfileSummary(items) : undefined),
-    [isReady, items, remoteProfileSummary, userId]
-  );
-
   const visibleItems = isReady ? items : EMPTY_ITEMS;
   const value = useMemo<TrackerContextValue>(
     () => ({
       items: visibleItems,
       canManage,
       isReady,
-      profileSummary,
+      isLoadingUncachedLibrary,
       syncStatus: user ? syncStatus : "local",
       syncError: user ? syncError : undefined,
       refreshLibrary,
@@ -462,7 +438,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       undoImport,
       isReady,
       items,
-      profileSummary,
+      isLoadingUncachedLibrary,
       refreshLibrary,
       removeAnime,
       syncError,
