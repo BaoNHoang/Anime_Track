@@ -1,6 +1,5 @@
 import { createContext } from "react";
 import type { Anime } from "../../domain/anime/types";
-import type { ProfileSummary } from "../../domain/tracker/profileSummary";
 import type { ImportPreview } from "../../domain/tracker/importPreview";
 import type {
   TrackedAnime,
@@ -11,7 +10,7 @@ export interface TrackerContextValue {
   items: TrackedAnime[];
   canManage: boolean;
   isReady: boolean;
-  profileSummary?: ProfileSummary;
+  isLoadingUncachedLibrary: boolean;
   syncStatus: "local" | "syncing" | "synced" | "error";
   syncError?: string;
   refreshLibrary: () => Promise<boolean>;

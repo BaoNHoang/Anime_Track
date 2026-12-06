@@ -9,7 +9,7 @@ import { ImageWithFallback } from "../../components/ImageWithFallback";
 import { RecentActivity } from "./RecentActivity";
 import { ProfileNewEpisodes } from "./ProfileNewEpisodes";
 import { useLocalProfile } from "../../hooks/useLocalProfile";
-import type { CSSProperties } from "react";
+import { useEffect, useMemo, useState, type CSSProperties } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { FavoriteEditor } from "./FavoriteEditor";
 import { ProfileSettings } from "./ProfileSettings";
@@ -17,6 +17,8 @@ import type { FavoriteKind } from "../../domain/account/favorites";
 import type { TrackedAnime } from "../../domain/tracker/types";
 import { LibrarySyncControl } from "../library/LibrarySyncControl";
 import { displayUserScore } from "../../domain/tracker/score";
+import { createProfileSummary, type ProfileSummary } from "../../domain/tracker/profileSummary";
+import { trackerCloudRepository } from "../../services/supabase/trackerCloudRepository";
 
 const GENRE_COLORS = [
   "var(--genre-1)",
@@ -30,9 +32,29 @@ const EMPTY_TRACKED_ITEMS: TrackedAnime[] = [];
 export function ProfilePage() {
   const [searchParams] = useSearchParams();
   const editMode = searchParams.get("edit");
-  const { profileSummary, syncError, syncStatus } = useTracker();
+  if (editMode === "favorites") return <FavoriteEditor />;
+  if (editMode === "profile") return <ProfileSettings />;
+  return <ProfileOverview />;
+}
+
+function ProfileOverview() {
+  const { items, isReady, isLoadingUncachedLibrary, syncError, syncStatus } = useTracker();
   const { configured, initialized, user } = useCloudAuth();
   const { profile: localProfile } = useLocalProfile();
+  const owner = user?.id;
+  const [remoteSummary, setRemoteSummary] = useState<{ owner: string; summary: ProfileSummary }>();
+  const localSummary = useMemo(() => isReady ? createProfileSummary(items) : undefined, [isReady, items]);
+  const profileSummary = localSummary ?? (remoteSummary?.owner === owner ? remoteSummary?.summary : undefined);
+
+  useEffect(() => {
+    if (!owner || !isLoadingUncachedLibrary) return;
+    let active = true;
+    void trackerCloudRepository.getProfileSummary(owner).then((summary) => {
+      if (active) setRemoteSummary({ owner, summary });
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, [isLoadingUncachedLibrary, owner]);
+
   const scoreScale = user?.scoreScale ?? localProfile.scoreScale;
   const showPersonalTracking = initialized && (!configured || Boolean(user));
   const displayProfile = user ?? (!configured ? localProfile : undefined);
@@ -88,9 +110,6 @@ export function ProfilePage() {
   const populatedFavoriteGroups = favoriteGroups.filter(
     ({ kind }) => favorites?.[kind].length
   );
-
-  if (editMode === "favorites") return <FavoriteEditor />;
-  if (editMode === "profile") return <ProfileSettings />;
 
   if (showPersonalTracking && !profileSummary) {
     if (syncStatus === "error") {
