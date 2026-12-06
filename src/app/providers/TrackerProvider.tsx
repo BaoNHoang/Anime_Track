@@ -25,7 +25,9 @@ import type {
 } from "../../domain/tracker/types";
 import { trackerRepository } from "../../services/storage/trackerRepository";
 import { trackerCloudRepository } from "../../services/supabase/trackerCloudRepository";
-import { cloudLibraryCache, isFreshCloudLibrary } from "../../services/storage/cloudLibraryCache";
+import {
+  cloudLibraryCache, isFreshCloudLibrary, type CloudLibraryVerification
+} from "../../services/storage/cloudLibraryCache";
 import { useCloudAuth } from "./useCloudAuth";
 import {
   TrackerContext,
@@ -62,7 +64,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   }>();
   const itemsRef = useRef(items);
   const syncedUserRef = useRef<string | undefined>(undefined);
-  const lastCloudReadRef = useRef(0);
+  const lastCloudReadRef = useRef<CloudLibraryVerification>({});
   const refreshFlightRef = useRef<{ owner: string; promise: Promise<boolean> } | undefined>(undefined);
   const { configured, user, initialized } = useCloudAuth();
   const userId = user?.id;
@@ -76,7 +78,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     activeUserIdRef.current = userId;
   }, [userId]);
 
-  const saveItems = useCallback((next: TrackedAnime[], trackChanges = true, verifiedAt?: number) => {
+  const saveItems = useCallback((next: TrackedAnime[], trackChanges = true) => {
     const owner = activeUserIdRef.current;
     if (owner && trackChanges) {
       try { libraryOutbox.record(owner, itemsRef.current, next); }
@@ -88,14 +90,26 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     }
     itemsRef.current = next;
     setItems(next);
-    const activeUserId = activeUserIdRef.current;
-    if (activeUserId) {
-      void cloudLibraryCache.save(activeUserId, next, verifiedAt);
+    if (owner) {
+      const verification = lastCloudReadRef.current;
+      void cloudLibraryCache.save(owner, next, trackChanges ? { revision: verification.revision } : verification);
     } else {
       trackerRepository.save(next);
     }
     return true;
   }, []);
+
+  const readCloudLibrary = useCallback(async (owner: string, isCancelled?: () => boolean) => {
+    const beforeRequest = itemsRef.current;
+    const result = await trackerCloudRepository.readLibrary(owner, lastCloudReadRef.current.revision);
+    if (isCancelled?.() || activeUserIdRef.current !== owner || itemsRef.current !== beforeRequest) return false;
+    // Preserve the cached snapshot for a matching revision. For changed data,
+    // pending edits win over the download until the outbox acknowledges them.
+    const next = result.items && libraryOutbox.overlay(owner, result.items);
+    lastCloudReadRef.current = { verifiedAt: Date.now(), revision: result.revision };
+    if (next) saveItems(next, false);
+    return true;
+  }, [saveItems]);
 
   const enqueueCloud = useCallback(() => {
     if (!userId) return;
@@ -122,20 +136,11 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     if (refreshFlightRef.current?.owner === owner) return refreshFlightRef.current.promise;
     setSyncStatus("syncing");
     setSyncError(undefined);
-    const beforeRequest = itemsRef.current;
-    const flight = trackerCloudRepository.getAll(owner)
-      .then((cloudItems) => {
+    const flight = readCloudLibrary(owner)
+      .then((refreshed) => {
         if (activeUserIdRef.current !== owner) return false;
-        if (itemsRef.current !== beforeRequest) {
-          // A local edit made during this request must keep its current snapshot.
-          enqueueCloud();
-          return false;
-        }
-        const verifiedAt = Date.now();
-        saveItems(libraryOutbox.overlay(owner, cloudItems), false, verifiedAt);
-        lastCloudReadRef.current = verifiedAt;
         enqueueCloud();
-        return true;
+        return refreshed;
       })
       .catch((error: unknown) => {
         if (activeUserIdRef.current === owner) {
@@ -149,13 +154,13 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       });
     refreshFlightRef.current = { owner, promise: flight };
     return flight;
-  }, [enqueueCloud, hydratedUserId, saveItems, userId]);
+  }, [enqueueCloud, hydratedUserId, readCloudLibrary, userId]);
 
   useEffect(() => {
     if (!userId || hydratedUserId !== userId) return;
     const refreshWhenVisible = () => {
       if (document.visibilityState !== "visible" || !navigator.onLine || syncStatus === "syncing") return;
-      if (!isFreshCloudLibrary({ verifiedAt: lastCloudReadRef.current })) void refreshLibrary();
+      if (!isFreshCloudLibrary(lastCloudReadRef.current)) void refreshLibrary();
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => document.removeEventListener("visibilitychange", refreshWhenVisible);
@@ -167,7 +172,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     if (!userId) {
       const previousUserId = syncedUserRef.current;
       syncedUserRef.current = undefined;
-      lastCloudReadRef.current = 0;
+      lastCloudReadRef.current = {};
       importUndoRef.current = undefined;
       if (previousUserId) void cloudLibraryCache.clear(previousUserId);
       trackerRepository.clear();
@@ -182,7 +187,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       return;
     }
     if (syncedUserRef.current !== userId) {
-      lastCloudReadRef.current = 0;
+      lastCloudReadRef.current = {};
       importUndoRef.current = undefined;
     }
     syncedUserRef.current = userId;
@@ -202,29 +207,21 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       if (cancelled) return;
       if (cachedLibrary) {
         const restored = libraryOutbox.overlay(userId, cachedLibrary.items);
+        const { verifiedAt, revision } = cachedLibrary;
+        lastCloudReadRef.current = { verifiedAt, revision };
         itemsRef.current = restored;
         setItems(restored);
         setHydratedUserId(userId);
         if (navigator.onLine && isFreshCloudLibrary(cachedLibrary)) {
-          lastCloudReadRef.current = cachedLibrary.verifiedAt ?? 0;
           enqueueCloud();
           return;
         }
       }
 
       if (!cachedLibrary) setUncachedUserId(userId);
-      const libraryAtRequest = itemsRef.current;
-      const libraryPromise = trackerCloudRepository.getAll(userId);
       try {
-        const cloudItems = await libraryPromise;
-        if (cancelled) return;
-        // A response started before a local edit must not undo that edit,
-        // including a deletion already acknowledged while this read was pending.
-        if (itemsRef.current === libraryAtRequest) {
-          const verifiedAt = Date.now();
-          saveItems(libraryOutbox.overlay(userId, cloudItems), false, verifiedAt);
-          lastCloudReadRef.current = verifiedAt;
-        }
+        await readCloudLibrary(userId, () => cancelled);
+        if (cancelled || activeUserIdRef.current !== userId) return;
         setHydratedUserId(userId);
         enqueueCloud();
         return;
@@ -242,7 +239,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     return () => {
       cancelled = true;
     };
-  }, [configured, initialized, saveItems, userId, enqueueCloud]);
+  }, [configured, initialized, readCloudLibrary, userId, enqueueCloud]);
 
   const addAnime = useCallback(
     (anime: Anime, status: TrackingStatus = "plan_to_watch") => {

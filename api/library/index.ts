@@ -20,6 +20,7 @@ import { authenticateRequest } from "../_lib/supabase.js";
 
 const DEFAULT_LIBRARY_PAGE_SIZE = 250;
 const MAX_LIBRARY_PAGE_SIZE = 500;
+const INITIAL_LIBRARY_REVISION = "0";
 
 function boundedInteger(value: string | null, fallback: number, maximum: number) {
   if (value === null) return fallback;
@@ -52,6 +53,25 @@ export default async function handler(
           MAX_LIBRARY_PAGE_SIZE
         )
       );
+      const knownRevision = url.searchParams.get("revision");
+      let revision: string | undefined;
+      if (offset === 0 && knownRevision !== null) {
+        // Capture the revision before reading any pages so a concurrent write
+        // will invalidate this snapshot at its next check.
+        const { data, error } = await auth.client
+          .from("library_revisions")
+          .select("revision")
+          .eq("user_id", auth.user.id)
+          .maybeSingle();
+        // Older database schemas can continue serving library pages.
+        if (!error) {
+          revision = data?.revision ?? INITIAL_LIBRARY_REVISION;
+          if (revision === knownRevision) {
+            sendJson(response, 200, { unchanged: true, revision });
+            return;
+          }
+        }
+      }
       const { data, error, count } = await auth.client
         .from("tracked_anime")
         .select("item", offset === 0 ? { count: "exact" } : undefined)
@@ -70,8 +90,7 @@ export default async function handler(
           : offset + items.length + 1);
       const nextOffset =
         offset + items.length < total ? offset + items.length : undefined;
-      response.setHeader("Cache-Control", "private, no-store");
-      sendJson(response, 200, { items, total, nextOffset });
+      sendJson(response, 200, { items, total, nextOffset, revision });
       return;
     }
 

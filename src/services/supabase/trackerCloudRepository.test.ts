@@ -19,12 +19,12 @@ describe("trackerCloudRepository", () => {
       )
     );
 
-    await expect(trackerCloudRepository.getAll("user-a")).rejects.toThrow(
+    await expect(trackerCloudRepository.readLibrary("user-a")).rejects.toThrow(
       "Cloud sync is temporarily unavailable. Try again shortly."
     );
   });
 
-  it("loads large cloud libraries in bounded pages", async () => {
+  it("loads a changed cloud library in bounded pages and keeps the first page revision", async () => {
     const firstItems = Array.from({ length: 250 }, (_, index) => ({
       anime: { id: index + 1 }
     }));
@@ -34,7 +34,7 @@ describe("trackerCloudRepository", () => {
       );
       const body =
         offset === "0"
-          ? { items: firstItems, total: 251, nextOffset: 250 }
+          ? { items: firstItems, total: 251, nextOffset: 250, revision: "new" }
           : { items: [{ anime: { id: 251 } }], total: 251 };
       return Promise.resolve(
         new Response(JSON.stringify(body), {
@@ -45,14 +45,29 @@ describe("trackerCloudRepository", () => {
     });
     vi.stubGlobal("fetch", fetchMock);
 
-    const items = await trackerCloudRepository.getAll("user-a");
+    const { items, revision } = await trackerCloudRepository.readLibrary("user-a", "old");
 
     expect(items).toHaveLength(251);
+    expect(revision).toBe("new");
     expect(fetchMock).toHaveBeenCalledTimes(2);
+    expect(fetchMock.mock.calls[0][0]).toContain("revision=old");
     expect(fetchMock.mock.calls[1][0]).toContain("offset=250");
+    expect(fetchMock.mock.calls[1][0]).not.toContain("revision=");
     for (const [, options] of fetchMock.mock.calls) {
       expect(options.headers["X-Banime-User"]).toBe("user-a");
     }
+  });
+
+  it("reuses the cached library when the account revision matches", async () => {
+    const fetchMock = vi.fn(async () => Response.json({ unchanged: true, revision: "current" }));
+    vi.stubGlobal("fetch", fetchMock);
+
+    await expect(trackerCloudRepository.readLibrary("user-a", "current"))
+      .resolves.toEqual({ revision: "current" });
+    expect(fetchMock).toHaveBeenCalledExactlyOnceWith(
+      expect.stringContaining("revision=current"),
+      expect.objectContaining({ headers: { "X-Banime-User": "user-a" } })
+    );
   });
 
   it("loads the compact profile summary separately", async () => {

@@ -11,6 +11,21 @@ interface CloudLibraryPage {
   nextOffset?: number;
 }
 
+interface CloudLibraryRead {
+  // When the revision matches, keep the existing items, including local edits.
+  items?: TrackedAnime[];
+  revision?: string;
+}
+
+function libraryPagePath(offset: number, revision?: string) {
+  const query = new URLSearchParams({
+    offset: String(offset),
+    limit: String(LIBRARY_PAGE_SIZE)
+  });
+  if (revision !== undefined) query.set("revision", revision);
+  return `/api/library?${query}`;
+}
+
 async function cloudRequest<T>(
   path: string,
   options: { method?: string; body?: string; expectedUserId?: string } = {}
@@ -51,21 +66,17 @@ async function cloudRequest<T>(
 }
 
 export const trackerCloudRepository = {
-  async getPage(
-    expectedUserId: string,
-    offset = 0,
-    limit = LIBRARY_PAGE_SIZE
-  ): Promise<CloudLibraryPage> {
-    const query = new URLSearchParams({
-      offset: String(offset),
-      limit: String(limit)
-    });
-    return cloudRequest<CloudLibraryPage>(`/api/library?${query}`, { expectedUserId });
-  },
-
-  async getAll(expectedUserId: string): Promise<TrackedAnime[]> {
-    const firstPage = await this.getPage(expectedUserId, 0, LIBRARY_PAGE_SIZE);
-    if (!firstPage.nextOffset) return firstPage.items;
+  async readLibrary(expectedUserId: string, knownRevision = ""): Promise<CloudLibraryRead> {
+    const firstPage = await cloudRequest<
+      (CloudLibraryPage & { revision?: string; unchanged?: false }) |
+      { unchanged: true; revision: string }
+    >(libraryPagePath(0, knownRevision), { expectedUserId });
+    const { revision } = firstPage;
+    if (firstPage.unchanged && knownRevision && revision === knownRevision) return { revision };
+    if (firstPage.unchanged || !Array.isArray(firstPage.items)) {
+      throw new Error("Cloud sync could not verify the library. Try again shortly.");
+    }
+    if (!firstPage.nextOffset) return { items: firstPage.items, revision };
 
     const offsets: number[] = [];
     for (
@@ -81,11 +92,11 @@ export const trackerCloudRepository = {
       const batch = offsets.slice(index, index + 4);
       pages.push(
         ...(await Promise.all(
-          batch.map((offset) => this.getPage(expectedUserId, offset, LIBRARY_PAGE_SIZE))
+          batch.map((offset) => cloudRequest<CloudLibraryPage>(libraryPagePath(offset), { expectedUserId }))
         ))
       );
     }
-    return [firstPage, ...pages].flatMap((page) => page.items);
+    return { items: [firstPage, ...pages].flatMap((page) => page.items), revision };
   },
 
   async getProfileSummary(expectedUserId: string): Promise<ProfileSummary> {

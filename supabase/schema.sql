@@ -575,6 +575,74 @@ create policy "Users can delete their own tracked anime"
   to authenticated
   using ((select auth.uid()) = user_id);
 
+create table if not exists public.library_revisions (
+  user_id uuid primary key references auth.users(id) on delete cascade,
+  revision uuid not null
+);
+
+alter table public.library_revisions enable row level security;
+revoke all on public.library_revisions from public, anon, authenticated;
+grant select on public.library_revisions to authenticated;
+
+drop policy if exists "Users can read their own library revision"
+  on public.library_revisions;
+create policy "Users can read their own library revision"
+  on public.library_revisions
+  for select
+  to authenticated
+  using ((select auth.uid()) = user_id);
+
+create schema if not exists private;
+
+-- One revision per affected owner per statement, including bulk writes.
+create or replace function private.update_library_revisions()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  affected_owners uuid[];
+begin
+  if tg_op = 'UPDATE' then
+    select array(
+      select user_id from changed_rows
+      union
+      select user_id from previous_rows
+    ) into affected_owners;
+  else
+    select array(select distinct user_id from changed_rows) into affected_owners;
+  end if;
+
+  -- The owner is already absent when account deletion cascades to its library.
+  insert into public.library_revisions (user_id, revision)
+  select users.id, pg_catalog.gen_random_uuid()
+  from auth.users as users
+  where users.id = any(affected_owners)
+  order by users.id
+  on conflict (user_id) do update set revision = excluded.revision;
+  return null;
+end;
+$$;
+
+revoke all on function private.update_library_revisions()
+  from public, anon, authenticated, service_role;
+
+create or replace trigger library_revision_after_insert
+  after insert on public.tracked_anime
+  referencing new table as changed_rows
+  for each statement execute function private.update_library_revisions();
+
+create or replace trigger library_revision_after_update
+  after update on public.tracked_anime
+  referencing new table as changed_rows old table as previous_rows
+  for each statement execute function private.update_library_revisions();
+
+create or replace trigger library_revision_after_delete
+  after delete on public.tracked_anime
+  referencing old table as changed_rows
+  for each statement execute function private.update_library_revisions();
+
 create or replace function public.get_library_profile_summary()
 returns jsonb
 language sql
