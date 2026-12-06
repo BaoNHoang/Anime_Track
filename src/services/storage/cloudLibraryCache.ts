@@ -7,14 +7,21 @@ const STORE_NAME = "cloud-libraries";
 const FRESH_LIBRARY_MS = 2 * 60 * 1000;
 const pendingWrites = new Map<string, Promise<void>>();
 
-export interface CachedLibrary {
-  ownerId: string;
-  savedAt: string;
+export interface CloudLibraryVerification {
   verifiedAt?: number;
+  revision?: string;
+}
+
+interface LibrarySnapshot extends CloudLibraryVerification {
   items: TrackedAnime[];
 }
 
-export function isFreshCloudLibrary(cache: Pick<CachedLibrary, "verifiedAt">, now = Date.now()) {
+interface CachedLibrary extends LibrarySnapshot {
+  ownerId: string;
+  savedAt: string;
+}
+
+export function isFreshCloudLibrary(cache: CloudLibraryVerification, now = Date.now()) {
   const verifiedAt = cache.verifiedAt;
   return typeof verifiedAt === "number" && Number.isFinite(verifiedAt) &&
     verifiedAt > 0 && verifiedAt <= now && now - verifiedAt < FRESH_LIBRARY_MS;
@@ -79,8 +86,8 @@ function enqueueWrite(ownerId: string, operation: () => Promise<void>) {
 }
 
 export const cloudLibraryCache = {
-  async get(ownerId: string): Promise<Pick<CachedLibrary, "items" | "verifiedAt"> | undefined> {
-    return runTransaction<Pick<CachedLibrary, "items" | "verifiedAt"> | undefined>(
+  async get(ownerId: string): Promise<LibrarySnapshot | undefined> {
+    return runTransaction<LibrarySnapshot | undefined>(
       "readonly",
       (store, finish) => {
         const request = store.get(ownerId);
@@ -93,7 +100,8 @@ export const cloudLibraryCache = {
           try {
             finish({
               items: cached.items.length ? parseLibraryImport(cached.items) : [],
-              verifiedAt: cached.verifiedAt
+              verifiedAt: cached.verifiedAt,
+              revision: cached.revision
             });
           } catch {
             finish(undefined);
@@ -105,7 +113,7 @@ export const cloudLibraryCache = {
     );
   },
 
-  async save(ownerId: string, items: TrackedAnime[], verifiedAt?: number): Promise<void> {
+  async save(ownerId: string, items: TrackedAnime[], verification: CloudLibraryVerification): Promise<void> {
     await enqueueWrite(ownerId, () =>
       runTransaction<void>(
         "readwrite",
@@ -113,7 +121,7 @@ export const cloudLibraryCache = {
           const request = store.put({
             ownerId,
             savedAt: new Date().toISOString(),
-            verifiedAt,
+            ...verification,
             items
           } satisfies CachedLibrary);
           request.onsuccess = () => finish(undefined);
