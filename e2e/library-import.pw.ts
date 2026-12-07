@@ -36,7 +36,6 @@ test("previews, applies, and undoes a library import", async ({ page }) => {
       ? { removed: body.animeIds.length }
       : { saved: body.items.length } });
   });
-  await page.route("**/api/library/*", (route) => route.fulfill({ json: {} }));
 
   await page.goto("/settings", { waitUntil: "domcontentloaded" });
   await expect(page.getByRole("navigation", { name: "Library tools" })).toHaveCount(0);

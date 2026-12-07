@@ -580,8 +580,9 @@ Recommended production layout:
 4. Supabase Auth/Postgres with RLS
 5. Tenrai as the read-only catalog source
 
-Library reads are paginated, and Postgres has user, status, date, type, score,
-and title indexes. The browser caches and throttles Tenrai requests.
+Library reads are paginated. Postgres has indexes for account, status, last
+update, and type. The browser handles library search and sorting, along with
+Tenrai request caching and throttling.
 
 Operational scaling still requires edge DDoS protection, request metrics,
 central logs with token redaction, alerts, database connection monitoring, and

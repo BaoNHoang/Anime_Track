@@ -157,11 +157,9 @@ describe("Tenrai news service", () => {
       {
         animeId: 1,
         animeTitle: "Trailer title",
-        animeUrl: "https://myanimelist.net/anime/1",
         imageUrl: "https://cdn.example.test/large.jpg",
         promoTitle: "Trailer title trailer",
-        videoUrl: "https://www.youtube.com/watch?v=example",
-        embedUrl: ""
+        videoUrl: "https://www.youtube.com/watch?v=example"
       }
     ]);
   });

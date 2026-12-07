@@ -97,16 +97,12 @@ export async function getPopularPromos(
   const season = await getCurrentSeason(signal);
 
   return season.items
-    .filter((anime) => anime.trailerUrl)
-    .slice(0, 8)
-    .map((anime) => ({
+    .flatMap((anime) => anime.trailerUrl ? [{
       animeId: anime.id,
       animeTitle: anime.title,
-      animeUrl: anime.url,
       imageUrl: anime.largeImageUrl || anime.imageUrl,
       promoTitle: truncateExternalText(`${anime.title} trailer`, 500),
-      videoUrl: anime.trailerUrl,
-      embedUrl: ""
-    }))
-    .filter((promo) => promo.videoUrl || promo.embedUrl);
+      videoUrl: anime.trailerUrl
+    }] : [])
+    .slice(0, 8);
 }
