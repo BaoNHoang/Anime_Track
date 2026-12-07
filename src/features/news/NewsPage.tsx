@@ -7,13 +7,12 @@ const PANELS = {
   myanimelist: lazy(() => import("./MyAnimeListNews").then((module) => ({ default: module.MyAnimeListNews }))),
   trailers: lazy(() => import("./TrailerFeed").then((module) => ({ default: module.TrailerFeed }))),
   anime: lazy(() => import("./AnimeReleases").then((module) => ({ default: module.AnimeReleases }))),
-  manga: lazy(() => import("./MangaReleases").then((module) => ({ default: module.MangaReleases }))),
-  figures: lazy(() => import("./FigureReleases").then((module) => ({ default: module.FigureReleases })))
+  manga: lazy(() => import("./MangaReleases").then((module) => ({ default: module.MangaReleases })))
 };
 const TABS = [
   { id: "headlines", label: "Headlines" }, { id: "myanimelist", label: "MyAnimeList" },
   { id: "trailers", label: "Trailers" }, { id: "anime", label: "Anime releases" },
-  { id: "manga", label: "Manga" }, { id: "figures", label: "Figures" }
+  { id: "manga", label: "Manga" }
 ] as const;
 
 export function NewsPage() {

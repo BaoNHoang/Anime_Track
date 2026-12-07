@@ -9,8 +9,7 @@ directly, and browser Back/Forward restores the selected category.
 | MyAnimeList | `/news?tab=myanimelist` | Paged anime and manga reporting from MyAnimeList through Tenrai |
 | Trailers | `/news?tab=trailers` | Up to eight current-season catalog trailer links |
 | Anime releases | `/news?tab=anime` | Paged upcoming anime series and films, with catalog premiere dates when known |
-| Manga | `/news?tab=manga` | Paged Publishing/Popular manga and publisher calendars for upcoming volumes |
-| Figures | `/news?tab=figures` | Directory of official manufacturer release calendars |
+| Manga | `/news?tab=manga` | Paged Publishing and Popular manga catalogs |
 
 An absent or unrecognized `tab` value opens Headlines. Selecting Headlines
 removes the `tab` parameter. In the tab bar, Left/Right arrows move focus and
@@ -31,27 +30,7 @@ Anime premiere dates come from the catalog and may change. Year-only and
 month-only dates keep that precision; exact calendar days retain the source's
 day across time zones. Unknown dates are shown as unannounced.
 
-Manga cards show the series publication date or date range supplied by Tenrai,
-not the release date of an English volume or a chapter schedule. **Upcoming
-volumes** opens the publisher calendars directly, without requesting the empty
-upcoming-series catalog. For English volume availability, follow these sources:
-
-- [VIZ release calendar](https://www.viz.com/calendar)
-- [Seven Seas release dates](https://sevenseasentertainment.com/release-dates/)
-- [TOKYOPOP release calendar](https://tokyopop.com/pages/release-calendar)
-
-Figures is an official-calendar directory. Open a manufacturer's page to check
-product dates, prices, preorder updates, and regional availability:
-
-- [Good Smile Company shipping calendar](https://www.goodsmile.com/en/releaseinfo):
-  Japanese-market shipping information; local sale dates can differ.
-- [Kotobukiya products](https://www.kotobukiya.co.jp/en/product/):
-  manufacturer product listings with release-month filters.
-- [TAMASHII NATIONS monthly schedule](https://tamashiiweb.com/schedule/?wovn=en):
-  releases and reservations, with region selection on the manufacturer's site.
-
-Dates and regions remain with the manufacturer; a shipping date or release
-month does not guarantee local retail availability.
+Manga cards show the series publication date or date range supplied by Tenrai.
 
 ## Implementation and caching
 
@@ -63,10 +42,7 @@ Panels reuse React Query results and the shared Tenrai response cache while
 entries remain fresh. Headlines and MyAnimeList news responses are cached for
 15 minutes; manga responses for six hours. Anime releases reuse the existing
 upcoming-anime query and cache, and trailers reuse the current-season service.
-Figures renders fixed links without fetching manufacturer calendars.
 
 `src/services/tenrai/newsService.ts` and `mangaService.ts` load and map public
 catalog data. See the [Tenrai API documentation](https://api.tenrai.org/documentation)
-for the provider reference. Maintain the fixed publisher/manufacturer links in
-`src/domain/news/releaseSources.ts`; keep release details at their official
-sources rather than hardcoding current products, dates, or prices in the app.
+for the provider reference.

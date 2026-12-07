@@ -27,32 +27,27 @@ async function mockReleaseCatalogs(page: Page) {
 
 test("release tabs are linkable, lazy, cached, and keep manga separate from the anime tracker", async ({ page }) => {
   const requests = await mockReleaseCatalogs(page);
-  await page.goto("/news?tab=figures");
+  await page.goto("/news?tab=manga");
   const tabs = page.getByRole("tablist", { name: "News categories" });
-  await expect(tabs.getByRole("tab")).toHaveText(["Headlines", "MyAnimeList", "Trailers", "Anime releases", "Manga", "Figures"]);
-  await expect(page.getByRole("region", { name: "Official figure release calendars" })).toBeVisible();
-  await expect(page.getByRole("link", { name: "Open Good Smile Company release calendar" })).toHaveAttribute("href", "https://www.goodsmile.com/en/releaseinfo");
-  expect(requests.filter((path) => !path.includes("filter=airing"))).toEqual([]);
-  await tabs.getByRole("tab", { name: "Manga", exact: true }).click();
-  await expect(page).toHaveURL(/tab=manga/);
+  await expect(tabs.getByRole("tab")).toHaveText(["Headlines", "MyAnimeList", "Trailers", "Anime releases", "Manga"]);
+  await expect(tabs.getByRole("tab", { name: "Manga", exact: true })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Manga seventy-one" })).toBeVisible();
+  expect(requests.some((path) => path.includes("/news") || path.includes("seasons/now"))).toBe(false);
   await expect(page.getByRole("link", { name: "View Manga seventy-one on MyAnimeList" })).toHaveAttribute("href", "https://myanimelist.net/manga/71");
   await expect(page.getByRole("button", { name: /^View anime:/ })).toHaveCount(0);
   await expect(page.getByText("Publication date not announced")).toBeVisible();
-  await expect(page.getByRole("navigation", { name: "Manga publisher calendars" }).getByRole("link")).toHaveCount(3);
+  const mangaFeed = page.getByRole("group", { name: "Manga feed" });
+  await expect(mangaFeed.getByRole("button")).toHaveText(["Publishing", "Popular"]);
+  await expect(page.getByRole("link", { name: /release calendar/i })).toHaveCount(0);
   await page.getByRole("button", { name: "Next", exact: true }).click();
   await expect(page.getByText(/No publishing manga were found/)).toBeVisible();
   await page.getByRole("button", { name: "Previous", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Manga seventy-one" })).toBeVisible();
-  const beforeUpcoming = requests.length;
-  await page.getByRole("button", { name: "Upcoming volumes", exact: true }).click();
-  const upcoming = page.getByRole("region", { name: "Upcoming manga volume releases" });
-  await expect(upcoming.getByRole("link")).toHaveCount(3);
-  await expect(upcoming.getByRole("link", { name: /VIZ/ })).toHaveAttribute("href", "https://www.viz.com/calendar");
-  await expect(upcoming.getByRole("link", { name: /Seven Seas/ })).toHaveAttribute("href", "https://sevenseasentertainment.com/release-dates/");
-  await expect(upcoming.getByRole("link", { name: /TOKYOPOP/ })).toHaveAttribute("href", "https://tokyopop.com/pages/release-calendar");
-  await expect(page.getByText(/No upcoming manga were found/)).toHaveCount(0);
-  expect(requests).toHaveLength(beforeUpcoming);
+  await Promise.all([
+    page.waitForRequest((request) => request.url().includes("/top/manga?") && request.url().includes("filter=bypopularity")),
+    mangaFeed.getByRole("button", { name: "Popular", exact: true }).click()
+  ]);
+  await expect(page.getByRole("heading", { name: "Manga seventy-one" })).toBeVisible();
   await tabs.getByRole("tab", { name: "Anime releases", exact: true }).click();
   await expect(page.getByRole("button", { name: "View anime: Anime fifty-one" })).toBeVisible();
   await expect(page.getByText("Premiere: Apr 2027")).toBeVisible();
@@ -67,14 +62,17 @@ test("release tabs are linkable, lazy, cached, and keep manga separate from the 
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });
 
-test("tabs support manual keyboard selection and publisher news shows article excerpts", async ({ page }) => {
+test("removed tab links open Headlines and remaining tabs support manual keyboard selection", async ({ page }) => {
   await mockReleaseCatalogs(page);
   await page.goto("/news?tab=figures");
-  const selected = page.getByRole("tab", { name: "Figures", exact: true });
-  await selected.focus();
+  const headlines = page.getByRole("tab", { name: "Headlines", exact: true });
+  await expect(headlines).toHaveAttribute("aria-selected", "true");
+  await headlines.focus();
+  await page.keyboard.press("End");
+  await expect(page.getByRole("tab", { name: "Manga", exact: true })).toBeFocused();
+  await expect(headlines).toHaveAttribute("aria-selected", "true");
   await page.keyboard.press("Home");
-  await expect(page.getByRole("tab", { name: "Headlines", exact: true })).toBeFocused();
-  await expect(selected).toHaveAttribute("aria-selected", "true");
+  await expect(headlines).toBeFocused();
   await page.keyboard.press("ArrowRight");
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/tab=myanimelist/);
@@ -84,7 +82,7 @@ test("tabs support manual keyboard selection and publisher news shows article ex
   await page.getByRole("tab", { name: "MyAnimeList", exact: true }).focus();
   await page.keyboard.press("End");
   await page.keyboard.press(" ");
-  await expect(page).toHaveURL(/tab=figures/);
+  await expect(page).toHaveURL(/tab=manga/);
   const controlsExist = await page.getByRole("tab").evaluateAll((buttons) => buttons.every((button) =>
     Boolean(document.getElementById(button.getAttribute("aria-controls") ?? ""))));
   expect(controlsExist).toBe(true);
