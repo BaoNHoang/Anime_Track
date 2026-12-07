@@ -18,6 +18,6 @@ export function MyAnimeListNews() {
       <NewsStoryCard key={article.url} article={article} />
     ))}</div>}
     <NewsPagination page={page} loading={result.isFetching} hasNextPage={result.data?.hasNextPage ?? false} onPage={setPage} />
-    <nav className="news-calendar-links" aria-label="MyAnimeList news source"><a href="https://myanimelist.net/news" target="_blank" rel="noreferrer">More on MyAnimeList</a></nav>
+    <nav className="news-source-links" aria-label="MyAnimeList news source"><a href="https://myanimelist.net/news" target="_blank" rel="noreferrer">More on MyAnimeList</a></nav>
   </div>;
 }
