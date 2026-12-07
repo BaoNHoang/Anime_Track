@@ -1,22 +1,3 @@
-create schema if not exists extensions;
-
-create extension if not exists pg_trgm with schema extensions;
-
-do $$
-begin
-  if exists (
-    select 1
-    from pg_extension extension_record
-    join pg_namespace extension_schema
-      on extension_schema.oid = extension_record.extnamespace
-    where extension_record.extname = 'pg_trgm'
-      and extension_schema.nspname <> 'extensions'
-  ) then
-    execute 'alter extension pg_trgm set schema extensions';
-  end if;
-end
-$$;
-
 create table if not exists public.profiles (
   user_id uuid primary key references auth.users(id) on delete cascade,
   username text not null,
@@ -489,23 +470,14 @@ create index if not exists tracked_anime_user_status_updated_idx
 create index if not exists tracked_anime_user_updated_idx
   on public.tracked_anime (user_id, updated_at desc);
 
-create index if not exists tracked_anime_user_added_idx
-  on public.tracked_anime (user_id, added_at desc);
-
 create index if not exists tracked_anime_user_type_idx
   on public.tracked_anime (user_id, anime_type);
 
-create index if not exists tracked_anime_user_score_idx
-  on public.tracked_anime (user_id, user_score desc)
-  where user_score is not null;
-
-create index if not exists tracked_anime_title_search_idx
-  on public.tracked_anime
-  using gin (lower(anime_title) extensions.gin_trgm_ops);
-
-create index if not exists tracked_anime_title_ilike_idx
-  on public.tracked_anime
-  using gin (anime_title extensions.gin_trgm_ops);
+drop index if exists
+  public.tracked_anime_user_added_idx,
+  public.tracked_anime_user_score_idx,
+  public.tracked_anime_title_search_idx,
+  public.tracked_anime_title_ilike_idx;
 
 -- Serialize new titles for each account so simultaneous Banime and direct
 -- Data API writes cannot race past the same 5,000-title library quota. An

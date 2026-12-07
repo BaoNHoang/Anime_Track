@@ -13,7 +13,7 @@ export function TrailerFeed() {
     {promos.isError && <ErrorState message="Trailers could not be loaded." onRetry={() => void promos.refetch()} />}
     {promos.data?.length === 0 && <p className="schedule-empty">No trailers are available in the current catalog.</p>}
     {Boolean(promos.data?.length) && <div className="promo-row">{promos.data?.map((promo) => (
-      <a className="promo-card" href={promo.videoUrl || promo.embedUrl} target="_blank" rel="noreferrer" key={`${promo.animeId}-${promo.promoTitle}`}>
+      <a className="promo-card" href={promo.videoUrl} target="_blank" rel="noreferrer" key={`${promo.animeId}-${promo.promoTitle}`}>
         <ImageWithFallback src={promo.imageUrl} loading="lazy" decoding="async"
           fallback={<span className="promo-card__image-fallback" aria-hidden="true"><PlayCircle size={28} /></span>} />
         <div><span className="promo-card__play"><PlayCircle size={18} /></span>

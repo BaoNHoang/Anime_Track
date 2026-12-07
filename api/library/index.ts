@@ -8,6 +8,7 @@ import {
 import { toTrackedAnimeRow } from "../../src/services/supabase/trackedAnimeRow.js";
 import {
   ApiError,
+  enforceAuthRateLimit,
   readJson,
   requireMethod,
   requireSameOrigin,
@@ -15,7 +16,6 @@ import {
   sendJson,
   type ApiRequest
 } from "../_lib/http.js";
-import { enforceLibraryWriteLimit, removeLibraryItems } from "../_lib/libraryWrites.js";
 import { authenticateRequest } from "../_lib/supabase.js";
 
 const DEFAULT_LIBRARY_PAGE_SIZE = 250;
@@ -94,7 +94,12 @@ export default async function handler(
       return;
     }
 
-    await enforceLibraryWriteLimit(request, auth.user.id);
+    await enforceAuthRateLimit(request, "library-write", {
+      limit: 60,
+      ipLimit: 180,
+      windowSeconds: 60,
+      subject: auth.user.id
+    });
     const body = await readJson(request, LIBRARY_WRITE_MAX_BYTES);
     const property = request.method === "DELETE" ? "animeIds" : "items";
     const source = Array.isArray(body)
@@ -109,7 +114,12 @@ export default async function handler(
       if (!Array.isArray(source) || !source.length || !source.every(isLibraryAnimeId)) {
         throw new ApiError(400, "Anime IDs are invalid.");
       }
-      await removeLibraryItems(auth.client, auth.user.id, source);
+      const { error } = await auth.client
+        .from("tracked_anime")
+        .delete()
+        .eq("user_id", auth.user.id)
+        .in("anime_id", source);
+      if (error) throw new ApiError(502, "Cloud library could not be updated.");
       sendJson(response, 200, { removed: source.length });
       return;
     }

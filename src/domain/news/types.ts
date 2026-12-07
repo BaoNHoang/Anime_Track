@@ -18,9 +18,7 @@ export interface AnimeNewsArticle extends NewsArticle {
 export interface AnimePromo {
   animeId: number;
   animeTitle: string;
-  animeUrl: string;
   imageUrl: string;
   promoTitle: string;
-  videoUrl?: string;
-  embedUrl: string;
+  videoUrl: string;
 }
