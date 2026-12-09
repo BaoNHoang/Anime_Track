@@ -10,7 +10,6 @@ vi.mock("./client", () => ({
 
 import {
   browseAnime,
-  browseAnimeByGenre,
   getAnimeSequels,
   getTopDecadeAnime,
   getTopAnime,
@@ -98,19 +97,6 @@ describe("getTopAnime", () => {
     );
     expect(tenraiGetMock).toHaveBeenCalledWith(
       "/anime?start_date=1990-01-01&end_date=1999-12-31&order_by=score&sort=desc&limit=25&sfw=true&page=2",
-      expect.objectContaining({ cacheStorage: "local" })
-    );
-  });
-
-  it("looks up a genre ID before browsing more matching anime", async () => {
-    tenraiGetMock.mockResolvedValueOnce({ data: [{ mal_id: 10, name: "Fantasy" }] });
-    tenraiGetMock.mockResolvedValueOnce({ data: [], pagination: { current_page: 4, has_next_page: true } });
-
-    await browseAnimeByGenre("Fantasy", 4);
-
-    expect(tenraiGetMock).toHaveBeenNthCalledWith(1, "/genres/anime", expect.any(Object));
-    expect(tenraiGetMock).toHaveBeenNthCalledWith(2,
-      "/anime?genres=10&limit=24&sfw=true&order_by=popularity&sort=asc&page=4",
       expect.objectContaining({ cacheStorage: "local" })
     );
   });

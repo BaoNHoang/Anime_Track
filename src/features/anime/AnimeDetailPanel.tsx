@@ -36,7 +36,6 @@ import {
 import { watchedEpisodeNumbers } from "../../domain/tracker/episodes";
 import { MAX_PREVIOUS_WATCHES } from "../../domain/tracker/rewatch";
 import { EpisodeUndoToast } from "../../components/EpisodeUndoToast";
-import { ErrorState } from "../../components/ErrorState";
 import { ImageWithFallback } from "../../components/ImageWithFallback";
 import { isBoundedText } from "../../domain/security/validation";
 import { RelatedAnimeGuide } from "./RelatedAnimeGuide";
@@ -518,7 +517,6 @@ export function AnimeDetailPanel() {
           ) : (
             <button
               className="button button--full"
-              disabled={selectedAnime.status === "Shared recommendation" && !details.data}
               onClick={() => {
                 if (!canManage) {
                   closeAnime();
@@ -531,13 +529,9 @@ export function AnimeDetailPanel() {
               }}
             >
               <Plus size={18} />
-              {selectedAnime.status === "Shared recommendation" && details.isPending ? "Loading title details…" : "Add to library"}
+              Add to library
             </button>
           )}
-          {selectedAnime.status === "Shared recommendation" && details.isError && !details.data && (
-            <ErrorState message="Title details could not be loaded." onRetry={() => void details.refetch()} />
-          )}
-
           <div className="detail-panel__links">
             {anime.trailerUrl && (
               <a href={anime.trailerUrl} target="_blank" rel="noreferrer">

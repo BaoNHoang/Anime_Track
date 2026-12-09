@@ -13,7 +13,6 @@ import { ANIME_DECADES, type AnimeDecade } from "../../services/tenrai/animeServ
 import { sampleTopAnime } from "../../domain/anime/sampleTopAnime";
 import type { Anime, AnimePage } from "../../domain/anime/types";
 import { AiringSchedule } from "./AiringSchedule";
-import { Recommendations } from "./Recommendations";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImageWithFallback } from "../../components/ImageWithFallback";
 
@@ -144,15 +143,6 @@ export function DashboardPage() {
     }
     return [...byId.values()];
   }, [airing.data?.items, season.data?.items]);
-  const recommendationCandidates = useMemo(
-    () => [
-      ...(season.data?.items ?? []),
-      ...(airing.data?.items ?? []),
-      ...(upcoming.data?.items ?? [])
-    ],
-    [airing.data?.items, season.data?.items, upcoming.data?.items]
-  );
-
   return (
     <div className="home-page">
       <h1 className="visually-hidden">Home</h1>
@@ -164,8 +154,6 @@ export function DashboardPage() {
       </aside>
 
       <div className="home-feed">
-        <Recommendations candidates={recommendationCandidates} />
-
         <HomeShelf title="Current season" result={season} limit={10} priorityPosters={2} />
 
         <HomeShelf title="Coming soon" result={upcoming} />

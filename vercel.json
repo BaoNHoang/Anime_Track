@@ -65,14 +65,6 @@
       "destination": "/index.html"
     },
     {
-      "source": "/lists",
-      "destination": "/index.html"
-    },
-    {
-      "source": "/recommendations",
-      "destination": "/index.html"
-    },
-    {
       "source": "/notifications",
       "destination": "/index.html"
     },

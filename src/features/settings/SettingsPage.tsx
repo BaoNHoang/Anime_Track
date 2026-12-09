@@ -492,7 +492,7 @@ export function SettingsPage() {
               </button>
             </div>
             <button className="button button--compact" disabled={!items.length} onClick={() => exportLibrary("csv")}>Export CSV</button>
-            <p>Import MyAnimeList XML or Banime JSON/CSV. JSON and CSV retain episode history, custom lists, and preferences.</p>
+            <p>Import MyAnimeList XML or Banime JSON/CSV. JSON and CSV retain episode history and preferences.</p>
             {pendingImport && preview ? <div className="import-preview" role="region" aria-label="Review library import">
               <h3>Review {pendingImport.name}</h3>
               <p><strong>{preview.added}</strong> new · <strong>{preview.updated}</strong> newer · <strong>{preview.unchanged}</strong> unchanged</p>

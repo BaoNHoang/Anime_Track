@@ -24,9 +24,8 @@ implementation decisions and history in `docs/engineering-history.md`.
   with primary navigation.
 - Mobile reduces the header to the mark, search, and profile access, with a
   five-item bottom navigation for the primary destinations.
-- Home puts a compact Continue watching rail first when active titles exist,
-  then personalized recommendations, current-season anime, and a small upcoming
-  shelf. Four decade shelves reuse the current-season tile grid, with ten
+- Home shows current-season anime and a small upcoming shelf. Four decade
+  shelves reuse the current-season tile grid, with ten
   shuffled picks from each decade's top 50 and a control to reshuffle. The
   primary navigation leads to Discover instead of repeating Browse links on
   every Home shelf.

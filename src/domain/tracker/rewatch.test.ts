@@ -9,15 +9,15 @@ import { undoEpisodeUpdate } from "./undoEpisode";
 
 const completed: TrackedAnime = {
   anime: { id: 1, title: "Test", imageUrl: "", largeImageUrl: "", synopsis: "", status: "Finished Airing", type: "TV", episodes: 2, genres: [], studios: [], url: "" },
-  status: "completed", progress: 2, notes: "Keep this", userScore: 9, customLists: ["Favorites"],
+  status: "completed", progress: 2, notes: "Keep this", userScore: 9,
   episodeHistory: [{ episode: 1, watchedAt: "2025-12-01" }, { episode: 2, watchedAt: "2025-12-02" }],
   completedAt: "2025-12-02T12:00:00Z", addedAt: "2025-12-01T12:00:00Z", updatedAt: "2026-01-01T12:00:00Z"
 };
 
 describe("rewatch and episode undo", () => {
-  it("archives a completion and keeps dates, ratings, notes, and list membership through a backup round trip", () => {
+  it("archives a completion and keeps dates, ratings, and notes through a backup round trip", () => {
     const next = startRewatch(completed, "2026-01-02T12:00:00Z");
-    expect(next).toMatchObject({ status: "watching", progress: 0, episodeHistory: [], notes: "Keep this", userScore: 9, customLists: ["Favorites"] });
+    expect(next).toMatchObject({ status: "watching", progress: 0, episodeHistory: [], notes: "Keep this", userScore: 9 });
     expect(next.completedAt).toBeUndefined();
     expect(next.previousWatches).toEqual([{ completedAt: completed.completedAt, progress: 2, episodeHistory: completed.episodeHistory }]);
     expect(parseLibraryImport(JSON.parse(JSON.stringify([next])))[0]).toEqual(next);
