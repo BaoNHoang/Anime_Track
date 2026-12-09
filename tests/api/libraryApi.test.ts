@@ -34,10 +34,10 @@ function response() {
 }
 
 describe("private library API", () => {
-  it("scopes a library read to the authenticated user", async () => {
+  it("scopes a library read to the authenticated user and omits retired list memberships", async () => {
     const range = vi
       .fn()
-      .mockResolvedValue({ data: [{ item: { id: 1 } }], error: null, count: 1 });
+      .mockResolvedValue({ data: [{ item: { id: 1, customLists: ["Weekend"] } }], error: null, count: 1 });
     const animeOrder = vi.fn().mockReturnValue({ range });
     const order = vi.fn().mockReturnValue({ order: animeOrder });
     const eq = vi.fn().mockReturnValue({ order });

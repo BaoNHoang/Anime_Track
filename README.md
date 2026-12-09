@@ -24,28 +24,20 @@ does not scrape providers or host episodes.
 
 ## Feature reference
 
-### Calendar, lists, recommendations, and offline use
+### Calendar, discovery, and offline use
 
 - Open **Library → Watch calendar** for a seven-day planner in your device
   timezone. It groups broadcasts by day, offers a random pick from your active
   watchlist, and lets you log a next episode. Broadcasts are weekly estimates;
   premieres require a known date, and delays or special schedules are not
   confirmed by this planner.
-- Open **Custom lists**, choose a library title, and enter a name to create a
-  list. You can add/remove titles and rename lists. Membership syncs with each
-  tracked title and is included in backups. Lists need at least one member;
-  removing the last member removes the list. Limit: 50 lists per title.
 - **Discover** adds year, season, studio, maximum episode count, and hiding
   already tracked titles to existing filters. These filters apply to the
   current catalog page.
-- **For you** ranks popular and current-season candidates using watch history,
-  personal scores, and favorite studios, with a reason for each result. Low
-  ratings and dropped titles reduce affinity. Use **More suggestions** to
-  browse additional candidates.
 - **Settings** imports MyAnimeList XML and Banime JSON/CSV, and exports JSON
   or CSV. Banime CSV includes a full `record_json` column to retain checklist
-  history, dates, preferences, and custom lists. Its summary columns are for
-  reading in a spreadsheet; importing uses `record_json`.
+  history, dates, and preferences. The summary columns are for reading in a
+  spreadsheet. Import uses `record_json`.
 - After opening the app online, the installed app shell and previously cached
   catalog responses can be used offline. A previously signed-in account can
   reopen its saved library while offline. Local account display data is not an
@@ -91,7 +83,6 @@ Upcoming-season discovery processes rotating batches of 25 titles every five
 minutes. Large libraries can take multiple visits to scan completely.
 
 The existing notification schema from the prior release is still required.
-Custom lists live inside the existing validated tracked-anime JSON records.
 Account-mode push adds an owner-scoped subscription table plus private server
 VAPID and scheduler records. The push API does not return subscription keys
 after registration, but an authenticated account can read its own subscription
@@ -99,10 +90,10 @@ rows through Supabase's Data API under the current RLS policy.
 
 ### Home and anime discovery
 
-- Home puts Continue watching and personal recommendations ahead of the current
-  season and a compact coming-soon shelf. Four decade sections (2020s through
-  1990s) each show ten shuffled picks from that decade's top 50 scored anime.
-  Shuffle refreshes just that section, while Browse opens its full Discover feed.
+- Home shows the current season, a compact coming-soon shelf, and four decade
+  sections from the 2020s through the 1990s. Each decade section shows ten
+  shuffled picks from that decade's top 50 scored anime. Shuffle refreshes
+  the corresponding section.
   Headlines stay on News.
 - Discover supports catalog search and paged browsing so users are not limited
   to the first response page. Browse presets include airing, upcoming, popular,
@@ -130,9 +121,8 @@ rows through Supabase's Data API under the current RLS policy.
 
 - Every tracked title has one of five statuses: Watching, Completed, On hold,
   Dropped, or Plan to watch.
-- Users can check off individual episodes, optionally record their watch dates,
-  and resume from the next unwatched episode in the Continue watching queue on
-  Home. They can also record a personal score on a 1–10 or 1–100 scale. Score
+- Users can check off individual episodes and optionally record their watch
+  dates. They can also record a personal score on a 1–10 or 1–100 scale. Score
   controls can use whole-number or half-point increments; existing scores keep
   their value when the scale changes. Run `supabase/score-scale.sql` in the
   Supabase SQL Editor before using 100-point scores on an existing deployment.
@@ -148,21 +138,6 @@ rows through Supabase's Data API under the current RLS policy.
   while the user is editing it.
 - Detail pages link only to catalog-supplied official streaming providers.
   Banime does not host, stream, or embed episodes.
-
-### Personal recommendations
-
-- Home ranks untracked titles from the current, airing, upcoming, and one
-  rotating watch-history genre feed against the genres and studios in titles
-  the user is watching, has completed, or has scored. Repeat visits sample
-  different titles from the highest-ranked matches.
-- Completed titles, higher personal scores, and explicitly favorited studios
-  contribute more affinity. Each result explains its strongest match, and
-  tracked titles are excluded.
-- Recommendation ranking runs locally over the synchronized library and public
-  catalog candidates. Private watch history is not sent to Tenrai or a separate
-  recommendation service.
-- The dedicated recommendations page also samples a relevant genre feed, and
-  **Show me something different** reshuffles suggestions and explores another genre.
 
 ### Profile and activity
 
@@ -290,7 +265,7 @@ rows through Supabase's Data API under the current RLS policy.
 
 | Route | Purpose | Access when cloud accounts are enabled |
 | --- | --- | --- |
-| `/` | Personalized recommendations, current season, coming soon, historical shelves, headlines, and top airing | Public |
+| `/` | Current season, coming soon, decade shelves, and Airing next | Public |
 | `/discover` | Search, feed presets, filters, sorting, and catalog pagination | Public |
 | `/news` | Headlines, MyAnimeList reporting, trailers, and anime and manga catalog releases | Public |
 | `/profile` | Identity, statistics, activity, airing next, genres, favorites, and profile editing | Signed-in user |
@@ -609,7 +584,6 @@ when deployed to Vercel or Netlify.
 - `src/app`: Application composition, routing, and shared providers
 - `src/app/providers`: Context providers and their colocated consumer hooks
 - `src/domain`: Framework-independent anime, news, and tracker models
-- `src/domain/recommendations`: Deterministic, local recommendation ranking
 - `src/domain/account`: Profile appearance and bounded favorites models
 - `src/services/tenrai`: Tenrai DTOs, mapping, throttling, news, and API access
 - `src/services/storage`: Local tracker/profile records, notification storage,

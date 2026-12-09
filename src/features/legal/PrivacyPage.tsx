@@ -63,8 +63,7 @@ export function PrivacyPage() {
           <ul>
             <li>create, secure, and recover accounts;</li>
             <li>store and synchronize your private anime library;</li>
-            <li>calculate personal recommendations and annual viewing stats in
-              your browser;</li>
+            <li>calculate annual viewing stats in your browser;</li>
             <li>provide anime discovery, news, and external watch-search links;</li>
             <li>prevent abuse, authenticate requests, apply rate limits, and
               investigate service errors; and</li>
@@ -132,7 +131,7 @@ export function PrivacyPage() {
             Browser local storage and the offline application cache are not
             cookies. They hold your local library, preferences, and public
             catalog files, your last account display profile, cached notifications,
-            custom-list membership, and pending account-specific library edits.
+            and pending account-specific library edits.
             Pending edits remain on this device until synchronized or site data
             is cleared. You can remove them through your browser&apos;s site-data
             controls.

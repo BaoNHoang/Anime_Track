@@ -19,7 +19,7 @@ export interface TrackerContextValue {
   updateAnime: (
     animeId: number,
     updates: Partial<
-      Pick<TrackedAnime, "status" | "progress" | "episodeHistory" | "releaseNotificationMode" | "userScore" | "notes" | "customLists">
+      Pick<TrackedAnime, "status" | "progress" | "episodeHistory" | "releaseNotificationMode" | "userScore" | "notes">
     >
   ) => boolean;
   setEpisodeWatched: (

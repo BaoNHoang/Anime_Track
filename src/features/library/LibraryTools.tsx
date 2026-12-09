@@ -14,8 +14,7 @@ export function LibraryTools() {
   }, [pathname]);
 
   return <nav className="library-tabs" aria-label="Library tools" ref={navigation}>
-    {[["/library", "Library"], ["/calendar", "Watch calendar"], ["/lists", "Custom lists"],
-      ["/recommendations", "For you"]].map(([to, label]) =>
+    {[["/library", "Library"], ["/calendar", "Watch calendar"]].map(([to, label]) =>
       <NavLink className="library-tabs__tab" end key={to} to={to}>{label}</NavLink>)}
   </nav>;
 }

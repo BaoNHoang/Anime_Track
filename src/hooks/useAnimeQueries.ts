@@ -2,7 +2,6 @@ import { queryOptions, useQuery } from "@tanstack/react-query";
 import {
   getAnimeDetails,
   browseAnime,
-  browseAnimeByGenre,
   getCurrentSeason,
   getTopAnimeCacheMs,
   getTopAnime,
@@ -65,16 +64,6 @@ export function useTopDecadeAnime(decade: AnimeDecade, enabled = true) {
     queryKey: ["anime", "decade-top-50", decade],
     queryFn: ({ signal }) => getTopDecadeAnime(decade, signal),
     enabled,
-    staleTime: 6 * 60 * 60 * 1000,
-    gcTime: DISCOVERY_QUERY_GC_MS
-  });
-}
-
-export function useAnimeGenre(genre?: string, page = 1) {
-  return useQuery({
-    queryKey: ["anime", "genre", genre?.toLocaleLowerCase(), page],
-    queryFn: ({ signal }) => browseAnimeByGenre(genre as string, page, signal),
-    enabled: Boolean(genre),
     staleTime: 6 * 60 * 60 * 1000,
     gcTime: DISCOVERY_QUERY_GC_MS
   });

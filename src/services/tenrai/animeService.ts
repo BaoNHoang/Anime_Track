@@ -12,13 +12,6 @@ import { mapTenraiAnime } from "./mapper";
 const SHORT_LIST_CACHE_MS = 15 * 60 * 1000;
 const POPULAR_LIST_CACHE_MS = 6 * 60 * 60 * 1000;
 
-interface CatalogGenreResponse {
-  data: Array<{
-    mal_id: number;
-    name?: string;
-  }>;
-}
-
 export const ANIME_DECADES = ["2020s", "2010s", "2000s", "1990s"] as const;
 export type AnimeDecade = (typeof ANIME_DECADES)[number];
 
@@ -188,42 +181,6 @@ export async function getTopDecadeAnime(
   });
   const pages = await Promise.all(requests);
   return dedupeAnimeById(pages.flatMap((page) => page.data.map(mapTenraiAnime))).slice(0, 50);
-}
-
-export async function browseAnimeByGenre(
-  genre: string,
-  page = 1,
-  signal?: AbortSignal
-): Promise<AnimePage> {
-  const name = genre.trim();
-  if (!name || !Number.isSafeInteger(page) || page < 1 || page > 1000) {
-    throw new Error("Invalid anime genre request.");
-  }
-  const list = await tenraiGet<CatalogGenreResponse>("/genres/anime", {
-    signal,
-    cacheMs: 24 * 60 * 60 * 1000,
-    cacheStorage: "local"
-  });
-  const match = list.data.find((item) =>
-    Number.isSafeInteger(item.mal_id) && item.mal_id > 0 &&
-    item.name?.toLocaleLowerCase() === name.toLocaleLowerCase()
-  );
-  if (!match) throw new Error("This genre is not available in the catalog.");
-
-  const params = new URLSearchParams({
-    genres: String(match.mal_id),
-    limit: "24",
-    sfw: "true",
-    order_by: "popularity",
-    sort: "asc",
-    page: String(page)
-  });
-  const response = await tenraiGet<TenraiListResponse>(`/anime?${params}`, {
-    signal,
-    cacheMs: POPULAR_LIST_CACHE_MS,
-    cacheStorage: "local"
-  });
-  return mapPage(response);
 }
 
 function fetchAnimeDetails(id: number, signal?: AbortSignal) {

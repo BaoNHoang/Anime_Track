@@ -82,7 +82,11 @@ export default async function handler(
       if (error) {
         throw new ApiError(502, "Cloud library could not be loaded.");
       }
-      const items = (data ?? []).map((row) => row.item);
+      const items = (data ?? []).map(({ item }) => {
+        // Omit retired list memberships when reading older library records.
+        delete item.customLists;
+        return item;
+      });
       const total =
         count ??
         (items.length < limit
