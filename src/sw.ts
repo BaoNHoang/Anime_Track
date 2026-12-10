@@ -3,7 +3,7 @@ import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
 import { precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
-import { NetworkFirst } from "workbox-strategies";
+import { CacheFirst, NetworkFirst } from "workbox-strategies";
 import { RELEASE_PUSH_NOTICE } from "../supabase/functions/_shared/pushNotice";
 
 declare let self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<unknown> };
@@ -11,6 +11,15 @@ declare let self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<unknown> };
 self.skipWaiting();
 clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
+
+registerRoute(
+  ({ request, sameOrigin, url }) => sameOrigin && request.destination === "image"
+    && /^\/(?:avatars|banners|themes)\/.+\.webp$/.test(url.pathname),
+  new CacheFirst({
+    cacheName: "banime-appearance-v1",
+    plugins: [new ExpirationPlugin({ maxEntries: 48, maxAgeSeconds: 30 * 24 * 60 * 60 })]
+  })
+);
 
 registerRoute(
   ({ url }) => url.origin === "https://api.tenrai.org" && url.pathname.startsWith("/v1/"),

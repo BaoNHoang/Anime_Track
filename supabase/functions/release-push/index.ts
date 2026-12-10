@@ -12,14 +12,15 @@ import {
   MAX_USERS_PER_RUN,
   PUSH_SEND_TIMEOUT_MS
 } from "../_shared/pushSafety.ts";
-import { loadCompleteUserRows, nextSeasonBatch, nextTrackedUserId } from "../_shared/releaseScan.ts";
+import { nextTrackedUserId } from "../_shared/releaseScan.ts";
 import { RELEASE_PUSH_NOTICE } from "../_shared/pushNotice.ts";
 
-type TrackedRow = {
+type SeasonRow = {
   anime_id: number;
   anime_title: string;
   tracking_status: string;
-  airing_status: string | null;
+};
+type EpisodeRow = SeasonRow & {
   image_url: string | null;
   broadcast_day: string | null;
   broadcast_time: string | null;
@@ -27,6 +28,7 @@ type TrackedRow = {
   broadcast_label: string | null;
   release_mode: string | null;
 };
+type ReleaseCandidates = { episodeRows: EpisodeRow[]; seasonRows: SeasonRow[] };
 type Cursor = { user_id: string; last_checked_at: string; seen_season_ids?: unknown };
 type Subscription = { endpoint: string; p256dh: string; auth: string };
 type Delivery = { userId: string };
@@ -47,22 +49,16 @@ async function findNextTrackedUser(client: PushClient, afterUserId: string | nul
   });
 }
 
-async function loadTrackedRowsForUser(client: PushClient, userId: string) {
-  return await loadCompleteUserRows<TrackedRow>(async (afterAnimeId, limit) => {
-    const page = await client.from("tracked_anime")
-      .select(
-        "anime_id,anime_title,tracking_status,airing_status:item->anime->>status," +
-        "image_url:item->anime->>imageUrl,broadcast_day:item->anime->broadcast->>day," +
-        "broadcast_time:item->anime->broadcast->>time,broadcast_timezone:item->anime->broadcast->>timezone," +
-        "broadcast_label:item->anime->broadcast->>label,release_mode:item->>releaseNotificationMode"
-      )
-      .eq("user_id", userId)
-      .gt("anime_id", afterAnimeId)
-      .order("anime_id", { ascending: true })
-      .limit(limit);
-    if (page.error) throw page.error;
-    return (page.data ?? []) as TrackedRow[];
-  });
+async function loadReleaseCandidates(client: PushClient, userId: string) {
+  const result = await client.rpc("get_release_push_candidates", { p_user_id: userId });
+  if (result.error) {
+    throw new Error(`Release candidate lookup failed (${result.error.code}).`);
+  }
+  const candidates = result.data as ReleaseCandidates;
+  if (candidates.episodeRows.length > MAX_ROWS_PER_RUN) {
+    throw new Error("Episode candidates exceed the safe scan limit.");
+  }
+  return candidates;
 }
 
 async function tenrai(path: string) {
@@ -91,17 +87,13 @@ function isUpcomingSeason(anime: Record<string, unknown>, now: Date) {
 async function createSeasonNotifications(
   client: PushClient,
   userId: string,
-  rows: TrackedRow[],
+  sources: SeasonRow[],
   cursor: Cursor | null,
-  now: Date,
-  seasonOffset: number
+  now: Date
 ) {
   const deliveries: Delivery[] = [];
-  const sources = rows.filter((row) => row.tracking_status !== "dropped");
   const seen = seenSeasonIds(cursor?.seen_season_ids);
-  const trackedIds = new Set(sources.map((row) => row.anime_id));
-  const { batch, nextOffset } = nextSeasonBatch(sources, seasonOffset);
-  for (const source of batch) {
+  for (const source of sources) {
     const sourceId = source.anime_id;
     if (!Number.isInteger(sourceId) || sourceId <= 0) continue;
     try {
@@ -115,8 +107,12 @@ async function createSeasonNotifications(
           .map((entry) => Number((entry as Record<string, unknown>).mal_id))
           .filter((id) => Number.isInteger(id) && id > 0 && id <= 10_000_000)
         : [];
-      for (const sequelId of sequelIds) {
-        if (seen.has(sequelId) || trackedIds.has(sequelId)) { seen.add(sequelId); continue; }
+      for (const sequelId of new Set(sequelIds)) {
+        if (seen.has(sequelId)) continue;
+        const tracked = await client.from("tracked_anime").select("anime_id")
+          .eq("user_id", userId).eq("anime_id", sequelId).neq("tracking_status", "dropped").maybeSingle();
+        if (tracked.error) throw new Error(`Sequel membership lookup failed (${tracked.error.code}).`);
+        if (tracked.data) { seen.add(sequelId); continue; }
         const response = await tenrai(`/anime/${sequelId}/full`);
         const sequel = response.data as Record<string, unknown> | undefined;
         if (!sequel || !isUpcomingSeason(sequel, now)) continue;
@@ -135,17 +131,17 @@ async function createSeasonNotifications(
       console.error("season notification scan failed", { userId, sourceId, message: error instanceof Error ? error.message : "unknown" });
     }
   }
-  return { deliveries, seenSeasonIds: [...seen].slice(-500), nextOffset };
+  return { deliveries, seenSeasonIds: [...seen].slice(-500) };
 }
 
-function nextAt(row: TrackedRow, from: Date) {
+function nextAt(row: EpisodeRow, from: Date) {
   const day = row.broadcast_day?.replace(/s$/i, "").toLowerCase() ?? "";
   const time = row.broadcast_time ?? "";
   const timeZone = row.broadcast_timezone;
   const days = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
   const targetDay = days.indexOf(day);
   const [hour, minute] = time.split(":").map(Number);
-  if (row.airing_status !== "Currently Airing" || targetDay < 0 || !Number.isInteger(hour) || !Number.isInteger(minute) || !timeZone) return undefined;
+  if (targetDay < 0 || !Number.isInteger(hour) || !Number.isInteger(minute) || !timeZone) return undefined;
   try {
     const parts = new Intl.DateTimeFormat("en-US", { timeZone, weekday: "long", year: "numeric", month: "numeric", day: "numeric", hourCycle: "h23" }).formatToParts(from);
     const part = (type: string) => parts.find((item) => item.type === type)?.value;
@@ -165,12 +161,8 @@ function nextAt(row: TrackedRow, from: Date) {
   } catch { return undefined; }
 }
 
-function releasedEpisodes(row: TrackedRow, since: Date, now: Date) {
-  if (row.tracking_status !== "watching" && row.tracking_status !== "plan_to_watch") return [];
-  const preference = row.release_mode;
-  // Older library rows can still carry the retired, silent preference.
-  if (preference === "off" || preference === "finale_only") return [];
-  if (preference === "dubbed_only" && !/\b(?:english\s+)?dub(?:bed)?\b/i.test(row.broadcast_label ?? "")) return [];
+function releasedEpisodes(row: EpisodeRow, since: Date, now: Date) {
+  if (row.release_mode === "dubbed_only" && !/\b(?:english\s+)?dub(?:bed)?\b/i.test(row.broadcast_label ?? "")) return [];
   const results: Array<{ id: string; animeId: number; title: string; imageUrl: string; releasedAt: string; episode?: number }> = [];
   let cursor = since;
   for (let count = 0; count < 100; count += 1) {
@@ -236,7 +228,7 @@ async function sendPushDeliveries(
 async function processTrackedUser(
   client: PushClient,
   userId: string,
-  rows: TrackedRow[],
+  { episodeRows, seasonRows }: ReleaseCandidates,
   now: Date,
   pushBudget: PushBudget
 ) {
@@ -245,15 +237,12 @@ async function processTrackedUser(
     .eq("user_id", userId).maybeSingle();
   if (cursorResult.error) throw cursorResult.error;
   const cursor = cursorResult.data as Cursor | null;
-  const seasonPosition = await client.from("release_season_scan_positions")
-    .select("next_offset").eq("user_id", userId).maybeSingle();
-  if (seasonPosition.error) throw seasonPosition.error;
   const window = cursor ? boundedReleaseWindow(cursor.last_checked_at, now) : undefined;
   const created: Delivery[] = [];
   let scheduledRows = 0;
   let failed = false;
   const pendingEpisodes: Array<{ trackingStatus: string; episode: ReturnType<typeof releasedEpisodes>[number] }> = [];
-  for (const row of rows) {
+  for (const row of episodeRows) {
     if (!window) continue;
     const episodes = releasedEpisodes(row, window.start, window.end);
     if (episodes.length) scheduledRows += 1;
@@ -285,11 +274,11 @@ async function processTrackedUser(
       }
     }
   }
-  const seasons = await createSeasonNotifications(client, userId, rows, cursor, now, seasonPosition.data?.next_offset ?? 0);
+  const seasons = await createSeasonNotifications(client, userId, seasonRows, cursor, now);
   created.push(...seasons.deliveries);
   if (!failed) {
     const savedSeasonPosition = await client.from("release_season_scan_positions").upsert({
-      user_id: userId, next_offset: seasons.nextOffset
+      user_id: userId, after_anime_id: seasonRows.at(-1)?.anime_id ?? 0
     }, { onConflict: "user_id" });
     if (savedSeasonPosition.error) {
       failed = true;
@@ -309,7 +298,7 @@ async function processTrackedUser(
     }
   }
   await sendPushDeliveries(client, created, pushBudget);
-  return { delivered: created.length, checkedRows: cursor ? rows.length : 0, scheduledRows, seasonAlerts: seasons.deliveries.length, failed };
+  return { delivered: created.length, checkedRows: window ? episodeRows.length : 0, scheduledRows, seasonAlerts: seasons.deliveries.length, failed };
 }
 
 Deno.serve(async (request) => {
@@ -331,25 +320,27 @@ Deno.serve(async (request) => {
     let delivered = 0;
     let checkedRows = 0;
     let scannedRows = 0;
+    let sequelSources = 0;
     let scheduledRows = 0;
     let seasonAlerts = 0;
     for (let index = 0; index < MAX_USERS_PER_RUN; index += 1) {
       const userId = await findNextTrackedUser(client, afterUserId);
       if (!userId || visitedUsers.has(userId)) break;
-      let rows: TrackedRow[];
+      let candidates: ReleaseCandidates | undefined;
       try {
-        rows = await loadTrackedRowsForUser(client, userId);
+        candidates = await loadReleaseCandidates(client, userId);
       } catch (error) {
         failedUsers.add(userId);
         console.error("release user scan failed", { userId, message: error instanceof Error ? error.message : "unknown" });
-        rows = [];
       }
-      if (rows.length && scannedRows > 0 && scannedRows + rows.length > MAX_ROWS_PER_RUN) break;
+      const count = candidates ? candidates.episodeRows.length + candidates.seasonRows.length : 0;
+      if (count && scannedRows > 0 && scannedRows + count > MAX_ROWS_PER_RUN) break;
       visitedUsers.add(userId);
-      scannedRows += rows.length;
-      if (!failedUsers.has(userId) && rows.length) {
+      if (candidates) {
+        scannedRows += count;
+        sequelSources += candidates.seasonRows.length;
         try {
-          const result = await processTrackedUser(client, userId, rows, now, pushBudget);
+          const result = await processTrackedUser(client, userId, candidates, now, pushBudget);
           delivered += result.delivered;
           checkedRows += result.checkedRows;
           scheduledRows += result.scheduledRows;
@@ -365,6 +356,6 @@ Deno.serve(async (request) => {
       if (savedPosition.error) throw savedPosition.error;
       afterUserId = userId;
     }
-    return json({ delivered, checkedRows, scheduledRows, seasonAlerts, failedUsers: failedUsers.size });
+    return json({ delivered, checkedRows, scannedRows, sequelSources, scheduledRows, seasonAlerts, visitedAccounts: visitedUsers.size, failedUsers: failedUsers.size });
   } catch (error) { console.error("release-push failed", error instanceof Error ? error.message : "unknown"); return json({ error: "Push delivery failed." }, 500); }
 });

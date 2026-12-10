@@ -14,7 +14,10 @@ export default defineConfig({
       strategies: "injectManifest",
       srcDir: "src",
       filename: "sw.ts",
-      injectManifest: { globPatterns: ["**/*.{js,css,html,svg,webp,woff2}"] },
+      injectManifest: {
+        globPatterns: ["**/*.{js,css,html,svg,webp,woff2}"],
+        globIgnores: ["**/node_modules/**/*", "avatars/**", "banners/**", "themes/**"]
+      },
       manifest: {
         name: "Banime",
         short_name: "Banime",
