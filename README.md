@@ -452,6 +452,9 @@ the notification key from one row per anime to one row per message, adds
 episode and related-season metadata, and stores the bounded set of discovered
 season IDs on the owner's notification cursor. Existing tracker and profile
 records are not deleted.
+Apply the `release-push candidate lookup` section before deploying the updated
+`release-push` Edge Function on an existing project. The existing schedule can
+continue to invoke the function every 15 minutes.
 
 The publishable key is not a secret, but Banime keeps it server-side for the
 web account boundary. The Supabase secret key is used only by narrowly scoped

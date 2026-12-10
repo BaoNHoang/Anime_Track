@@ -893,6 +893,80 @@ create policy "Service role can manage sequel scan positions"
   on public.release_season_scan_positions
   for all to service_role using (true) with check (true);
 
+-- release-push candidate lookup
+-- Keep next_offset readable for one-time conversion of existing scan positions.
+alter table public.release_season_scan_positions
+  add column if not exists after_anime_id integer check (after_anime_id >= 0);
+
+create or replace function public.get_release_push_candidates(p_user_id uuid)
+returns jsonb
+language sql
+stable
+security invoker
+set search_path = ''
+as $$
+  with season_position as (
+    select coalesce(position.after_anime_id, (
+      select tracked.anime_id
+      from public.tracked_anime as tracked
+      where tracked.user_id = p_user_id
+        and tracked.anime_id > 0
+        and tracked.tracking_status <> 'dropped'
+        and position.next_offset > 0
+      order by tracked.anime_id
+      offset greatest(position.next_offset - 1, 0)
+      limit 1
+    ), 0) as anime_id
+    from (select p_user_id as user_id) as requested
+    left join public.release_season_scan_positions as position using (user_id)
+  ), season_tail as (
+    select anime_id, anime_title, tracking_status
+    from public.tracked_anime
+    where user_id = p_user_id
+      and tracking_status <> 'dropped'
+      and anime_id > (select anime_id from season_position)
+    order by anime_id
+    limit 3
+  ), season_head as (
+    select anime_id, anime_title, tracking_status
+    from public.tracked_anime
+    where user_id = p_user_id
+      and tracking_status <> 'dropped'
+      and anime_id > 0
+      and anime_id <= (select anime_id from season_position)
+    order by anime_id
+    limit (3 - (select count(*) from season_tail))
+  ), season_batch as (
+    select season_tail.*, 0 as phase from season_tail
+    union all
+    select season_head.*, 1 as phase from season_head
+  ), episode_rows as (
+    select anime_id, anime_title, tracking_status,
+      item #>> '{anime,imageUrl}' as image_url,
+      item #>> '{anime,broadcast,day}' as broadcast_day,
+      item #>> '{anime,broadcast,time}' as broadcast_time,
+      item #>> '{anime,broadcast,timezone}' as broadcast_timezone,
+      item #>> '{anime,broadcast,label}' as broadcast_label,
+      item ->> 'releaseNotificationMode' as release_mode
+    from public.tracked_anime
+    where user_id = p_user_id
+      and anime_id > 0
+      and tracking_status in ('watching', 'plan_to_watch')
+      and item #>> '{anime,status}' = 'Currently Airing'
+      and coalesce(item ->> 'releaseNotificationMode', '') not in ('off', 'finale_only')
+    order by anime_id
+    -- The extra row lets the worker detect and reject an incomplete batch.
+    limit 10001
+  )
+  select jsonb_build_object(
+    'episodeRows', coalesce((select jsonb_agg(episode_rows order by anime_id) from episode_rows), '[]'::jsonb),
+    'seasonRows', coalesce((select jsonb_agg(to_jsonb(season_batch) - 'phase' order by phase, anime_id) from season_batch), '[]'::jsonb)
+  );
+$$;
+
+revoke all on function public.get_release_push_candidates(uuid) from public, anon, authenticated, service_role;
+grant execute on function public.get_release_push_candidates(uuid) to service_role;
+
 create or replace function public.rls_auto_enable()
 returns event_trigger
 language plpgsql
