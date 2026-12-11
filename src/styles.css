@@ -933,6 +933,11 @@ p {
   font-size: 11px;
 }
 
+.notification-page__actions {
+  display: flex;
+  gap: 8px;
+}
+
 .notification-list {
   display: grid;
   gap: 8px;
@@ -5748,6 +5753,8 @@ p {
 @media (max-width: 760px) {
   .notification-page__toolbar {
     align-items: flex-start;
+    flex-wrap: wrap;
+    gap: 12px;
     padding-top: 0;
   }
 
