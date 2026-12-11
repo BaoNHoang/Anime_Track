@@ -1,4 +1,4 @@
-import { Bell, Check, CheckCircle2 } from "../../components/OwnedIcons";
+import { Bell, Check, CheckCircle2, RefreshCw } from "../../components/OwnedIcons";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
 import { useNotifications } from "../../app/providers/useNotifications";
 import { useTracker } from "../../app/providers/useTracker";
@@ -18,6 +18,7 @@ export function NotificationsPage() {
     notifications,
     unreadCount,
     error,
+    refresh,
     clearNotification,
     clearAllNotifications
   } = useNotifications();
@@ -53,15 +54,24 @@ export function NotificationsPage() {
             </p>
           </div>
         </div>
-        {unreadCount > 0 && (
+        <div className="notification-page__actions">
           <button
             className="button button--ghost button--compact"
             type="button"
-            onClick={clearAllNotifications}
+            onClick={() => void refresh()}
           >
-            <CheckCircle2 size={16} /> Clear all
+            <RefreshCw size={16} /> Refresh
           </button>
-        )}
+          {unreadCount > 0 && (
+            <button
+              className="button button--ghost button--compact"
+              type="button"
+              onClick={clearAllNotifications}
+            >
+              <CheckCircle2 size={16} /> Clear all
+            </button>
+          )}
+        </div>
       </header>
       {error && <p role="alert">{error}</p>}
 

@@ -21,16 +21,17 @@ import { useCloudAuth } from "./useCloudAuth";
 import { useTracker } from "./useTracker";
 
 const LOCAL_CHECK_INTERVAL_MS = 20 * 1000;
-const CLOUD_CHECK_INTERVAL_MS = 2 * 60 * 1000;
+const CLOUD_CHECK_INTERVAL_MS = 5 * 60 * 1000;
 const CLOUD_CURSOR_INTERVAL_MS = 15 * 60 * 1000;
 const SEASON_CHECK_INTERVAL_MS = 5 * 60 * 1000;
+type ReleaseCheck = { owner: string; forced: boolean; promise: Promise<void> };
 
 export function NotificationProvider({ children }: PropsWithChildren) {
   const { configured, initialized, user } = useCloudAuth();
   const { isReady, items } = useTracker();
   const itemsRef = useRef(items);
   const activeOwnerRef = useRef<string | undefined>(undefined);
-  const checkingRef = useRef(false);
+  const checkingRef = useRef<ReleaseCheck | undefined>(undefined);
   const seasonOffsetRef = useRef(0);
   const seasonAbortRef = useRef<AbortController | undefined>(undefined);
   const seasonCheckRef = useRef<{ owner: string; at: number } | undefined>(undefined);
@@ -56,17 +57,10 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     };
   }, [ownerId]);
 
-  const checkForReleases = useCallback(async () => {
-    if (!ownerId || !isReady) {
-      setNotifications([]);
-      return;
-    }
-
-    if (checkingRef.current) return;
-    checkingRef.current = true;
+  const runReleaseCheck = useCallback(async (ownerId: string, force: boolean) => {
     try {
       const current = configured
-        ? await notificationCloudRepository.get(ownerId)
+        ? await notificationCloudRepository.get(ownerId, force)
         : notificationRepository.get(ownerId);
       if (activeOwnerRef.current !== ownerId) return;
       setInboxOwner(ownerId);
@@ -91,7 +85,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
           ? await notificationCloudRepository.sync(now.toISOString(), added, current.seenSeasonIds, removedIds, ownerId)
           : current;
       if (activeOwnerRef.current !== ownerId) return;
-      notificationRepository.save(ownerId, state);
+      if (!configured) notificationRepository.save(ownerId, state);
       setNotifications(pruneReleaseNotifications(state.notifications, itemsRef.current));
       setError(undefined);
 
@@ -130,7 +124,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
                 )
               : { ...latest, notifications: combined, seenSeasonIds: seasons.seenSeasonIds };
             if (activeOwnerRef.current !== ownerId) return;
-            notificationRepository.save(ownerId, updated);
+            if (!configured) notificationRepository.save(ownerId, updated);
             setNotifications(pruneReleaseNotifications(updated.notifications, itemsRef.current));
           }).catch(() => {
             if (activeOwnerRef.current === ownerId) {
@@ -146,10 +140,26 @@ export function NotificationProvider({ children }: PropsWithChildren) {
         notificationRepository.get(ownerId).notifications, itemsRef.current
       ));
       setError(failure instanceof Error ? failure.message : "Notifications could not refresh.");
-    } finally {
-      checkingRef.current = false;
     }
-  }, [configured, isReady, ownerId]);
+  }, [configured]);
+
+  const checkForReleases = useCallback((force = false): Promise<void> => {
+    if (!ownerId || !isReady) return Promise.resolve();
+    const pending = checkingRef.current;
+    const previous = pending?.owner === ownerId ? pending : undefined;
+    if (previous && (!force || previous.forced)) return previous.promise;
+
+    // A push or manual refresh received during a background check needs a new read.
+    const promise = (previous?.promise ?? Promise.resolve()).then(async () => {
+      if (activeOwnerRef.current === ownerId) await runReleaseCheck(ownerId, force);
+    }).finally(() => {
+      if (checkingRef.current?.promise === promise) checkingRef.current = undefined;
+    });
+    checkingRef.current = { owner: ownerId, forced: force, promise };
+    return promise;
+  }, [isReady, ownerId, runReleaseCheck]);
+
+  const refresh = useCallback(() => checkForReleases(true), [checkForReleases]);
 
   useEffect(() => {
     const initialCheck = window.setTimeout(() => void checkForReleases(), 0);
@@ -158,22 +168,16 @@ export function NotificationProvider({ children }: PropsWithChildren) {
 
   useEffect(() => {
     if (!ownerId || !isReady) return;
-    const interval = window.setInterval(
-      () => {
-        if (document.visibilityState === "visible" && navigator.onLine) void checkForReleases();
-      },
-      configured ? CLOUD_CHECK_INTERVAL_MS : LOCAL_CHECK_INTERVAL_MS
-    );
-    const checkWhenVisible = () => {
-      if (document.visibilityState === "visible") void checkForReleases();
+    const checkInForeground = () => {
+      if (document.visibilityState === "visible" && navigator.onLine) void checkForReleases();
     };
-    const checkWhenFocused = () => void checkForReleases();
-    document.addEventListener("visibilitychange", checkWhenVisible);
-    window.addEventListener("focus", checkWhenFocused);
+    const interval = window.setInterval(checkInForeground, configured ? CLOUD_CHECK_INTERVAL_MS : LOCAL_CHECK_INTERVAL_MS);
+    document.addEventListener("visibilitychange", checkInForeground);
+    window.addEventListener("focus", checkInForeground);
     return () => {
       window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", checkWhenVisible);
-      window.removeEventListener("focus", checkWhenFocused);
+      document.removeEventListener("visibilitychange", checkInForeground);
+      window.removeEventListener("focus", checkInForeground);
     };
   }, [checkForReleases, configured, isReady, ownerId]);
 
@@ -186,16 +190,16 @@ export function NotificationProvider({ children }: PropsWithChildren) {
         "type" in event.data &&
         event.data.type === "banime:release-push"
       ) {
-        void checkForReleases();
+        void refresh();
       }
     };
     navigator.serviceWorker.addEventListener("message", syncAfterPush);
     return () => navigator.serviceWorker.removeEventListener("message", syncAfterPush);
-  }, [checkForReleases, configured, ownerId]);
+  }, [configured, ownerId, refresh]);
 
   const visibleNotifications = useMemo(
-    () => inboxOwner === ownerId ? pruneReleaseNotifications(notifications, items) : [],
-    [items, notifications, inboxOwner, ownerId]
+    () => isReady && inboxOwner === ownerId ? pruneReleaseNotifications(notifications, items) : [],
+    [inboxOwner, isReady, items, notifications, ownerId]
   );
 
   const saveNotifications = useCallback(
@@ -231,9 +235,9 @@ export function NotificationProvider({ children }: PropsWithChildren) {
             );
           }
         })
-        .catch(() => void checkForReleases());
+        .catch(() => void refresh());
     },
-    [checkForReleases, configured, ownerId, saveNotifications, visibleNotifications]
+    [configured, ownerId, refresh, saveNotifications, visibleNotifications]
   );
 
   const clearAllNotifications = useCallback(() => {
@@ -252,19 +256,19 @@ export function NotificationProvider({ children }: PropsWithChildren) {
           );
         }
       })
-      .catch(() => void checkForReleases());
-  }, [checkForReleases, configured, ownerId, saveNotifications]);
+      .catch(() => void refresh());
+  }, [configured, ownerId, refresh, saveNotifications]);
 
   const value = useMemo(
     () => ({
       notifications: visibleNotifications,
       unreadCount: visibleNotifications.length,
       error,
-      refresh: checkForReleases,
+      refresh,
       clearNotification,
       clearAllNotifications
     }),
-    [clearAllNotifications, clearNotification, visibleNotifications, error, checkForReleases]
+    [clearAllNotifications, clearNotification, visibleNotifications, error, refresh]
   );
 
   return (

@@ -4,23 +4,29 @@ import type {
 import { normalizeReleaseNotificationState } from "../../domain/notifications/releaseNotifications";
 
 const STORAGE_PREFIX = "banime:release-notifications:v1:";
+type InboxSnapshot = ReleaseNotificationState & { verifiedAt?: number };
 
 function storageKey(ownerId: string) {
   return `${STORAGE_PREFIX}${encodeURIComponent(ownerId)}`;
 }
 
 export const notificationRepository = {
-  get(ownerId: string): ReleaseNotificationState {
+  get(ownerId: string): InboxSnapshot {
     try {
       const stored = window.localStorage.getItem(storageKey(ownerId));
       if (!stored) return { notifications: [], seenSeasonIds: [] };
-      return normalizeReleaseNotificationState(JSON.parse(stored) as unknown);
+      const value: unknown = JSON.parse(stored);
+      const state = normalizeReleaseNotificationState(value);
+      if (value && typeof value === "object" && "verifiedAt" in value && typeof value.verifiedAt === "number") {
+        return { ...state, verifiedAt: value.verifiedAt };
+      }
+      return state;
     } catch {
       return { notifications: [], seenSeasonIds: [] };
     }
   },
 
-  save(ownerId: string, state: ReleaseNotificationState) {
+  save(ownerId: string, state: InboxSnapshot) {
     try {
       window.localStorage.setItem(storageKey(ownerId), JSON.stringify(state));
     } catch {
