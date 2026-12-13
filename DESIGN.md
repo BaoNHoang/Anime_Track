@@ -47,8 +47,9 @@ implementation decisions and history in `docs/engineering-history.md`.
 
 - Banime uses a first-party SVG icon set with rounded-square geometry and a
   consistent 1.8px stroke. The angular folded-page `B` is the product mark.
-- Buttons, inputs, selects, tabs, and icon controls use 7px corners and a
-  shared 40px default control height.
+- Buttons, inputs, selects, and tabs use a shared 34px desktop control height.
+  Compact buttons use 30px and standalone icon controls use 32px. On touch
+  screens these controls expand to 44px, with the same compact icon artwork.
 - Cards are reserved for individual anime, news, and tracking records.
 - Settings are grouped into one divided surface instead of separate floating
   cards.
