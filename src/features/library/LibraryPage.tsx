@@ -224,55 +224,57 @@ export function LibraryPage() {
   }
 
   return (
-    <div className="page-stack">
+    <div className="page-stack page-stack--catalog">
       <div className="library-toolbar">
         <LibraryTools />
         <LibrarySyncControl />
       </div>
       <h1 className="visually-hidden">Library</h1>
 
-      <section className="query-panel query-panel--compact" id="library-results">
-        <div className="search-box">
-          <Search size={18} />
-          <input
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value);
-              setPage(1);
-            }}
-            placeholder="Search titles, studios, genres, or notes"
-            aria-label="Search library"
-          />
-          {query && (
-            <button
-              onClick={() => {
-                setQuery("");
+      <section className="query-panel" id="library-results">
+        <div className="query-panel__primary">
+          <div className="search-box">
+            <Search size={18} />
+            <input
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value);
                 setPage(1);
               }}
-              aria-label="Clear library search"
-            >
-              <X size={18} />
-            </button>
-          )}
-        </div>
+              placeholder="Search titles, studios, genres, or notes"
+              aria-label="Search library"
+            />
+            {query && (
+              <button
+                onClick={() => {
+                  setQuery("");
+                  setPage(1);
+                }}
+                aria-label="Clear library search"
+              >
+                <X size={18} />
+              </button>
+            )}
+          </div>
 
-        <div className="filter-chips filter-chips--library">
-          <button
-            className={filter === "all" ? "is-active" : ""}
-            onClick={() => setFilter("all")}
-          >
-            All <span>{items.length}</span>
-          </button>
-          {TRACKING_STATUSES.map((status) => (
+          <div className="filter-chips filter-chips--library">
             <button
-              key={status}
-              className={filter === status ? "is-active" : ""}
-              onClick={() => setFilter(status)}
+              className={filter === "all" ? "is-active" : ""}
+              onClick={() => setFilter("all")}
             >
-              {STATUS_LABELS[status]}
-              <span>{statusCounts[status]}</span>
+              All <span>{items.length}</span>
             </button>
-          ))}
+            {TRACKING_STATUSES.map((status) => (
+              <button
+                key={status}
+                className={filter === status ? "is-active" : ""}
+                onClick={() => setFilter(status)}
+              >
+                {STATUS_LABELS[status]}
+                <span>{statusCounts[status]}</span>
+              </button>
+            ))}
+          </div>
         </div>
 
         <div className="query-controls">
