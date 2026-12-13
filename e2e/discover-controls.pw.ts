@@ -56,6 +56,21 @@ test("catalog search fits shared rows on desktop and wraps at narrow touch width
       expect(Math.abs(button.y - field.y)).toBeLessThanOrEqual(2);
       expect((await panel.boundingBox())!.height).toBeLessThan(100);
     }
+    const panelRight = await panel.evaluate((node) => node.getBoundingClientRect().right);
+    const controls = panel.locator(".search-box, .query-controls > label");
+    expect(await controls.evaluateAll((nodes, right) =>
+      nodes.every((node) => node.getBoundingClientRect().right <= right), panelRight
+    )).toBe(true);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+    await search.fill("Frieren");
+    const clear = panel.getByRole("button", { name: /^Clear (library )?search$/ });
+    if (isMobile) {
+      const target = (await clear.boundingBox())!;
+      expect(target.width).toBeGreaterThanOrEqual(44);
+      expect(target.height).toBeGreaterThanOrEqual(44);
+    }
+    await clear.click();
+    await expect(search).toHaveValue("");
   }
 });

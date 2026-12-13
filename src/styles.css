@@ -2603,6 +2603,7 @@ p {
 .query-panel {
   display: grid;
   min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
   gap: 6px;
   padding: 8px;
   border: 1px solid var(--border);
@@ -2615,6 +2616,10 @@ p {
   flex-wrap: wrap;
   align-items: center;
   gap: 6px;
+}
+
+.query-panel__primary > .filter-chips {
+  min-width: 0;
 }
 
 .query-panel__primary .search-box {
@@ -2865,6 +2870,7 @@ p {
 .query-controls :is(select, input:not([type="checkbox"])) {
   min-width: 0;
   height: var(--compact-control-height);
+  padding-inline: 6px;
   font-size: 0.8125rem;
 }
 
