@@ -107,7 +107,7 @@ test("compact thumbnails fall back to anime artwork", async ({ page }) => {
   await expect.poll(() => image.evaluate((element: HTMLImageElement) => element.naturalWidth)).toBeGreaterThan(0);
   const mediaBox = await thumbnail.boundingBox();
   const headingBox = await card.getByRole("heading").boundingBox();
-  expect(mediaBox!.width).toBe(64);
+  expect(mediaBox!.width).toBe(52);
   expect(headingBox!.x).toBeGreaterThan(mediaBox!.x + mediaBox!.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth > innerWidth)).toBe(false);
 });

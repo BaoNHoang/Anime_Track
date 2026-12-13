@@ -80,7 +80,7 @@ test("home fits upcoming broadcasts beside the shelves and opens decade feeds", 
   const airing = page.locator(".home-airing-rail");
   await expect(airing.getByRole("heading", { name: "Airing next" })).toBeVisible();
   await expect(airing.getByRole("button", { name: /Next broadcast test/ }))
-    .toHaveCount(testInfo.project.name === "desktop-chromium" ? 6 : 10);
+    .toHaveCount(testInfo.project.name === "desktop-chromium" ? 8 : 10);
   expect(detailModuleRequests).toBe(0);
   await airing.getByRole("button", { name: /Next broadcast test 1/ }).first().click();
   await expect(page.getByRole("dialog", { name: "Next broadcast test 1" })).toBeVisible();
@@ -94,13 +94,14 @@ test("home fits upcoming broadcasts beside the shelves and opens decade feeds", 
     const seasonBox = await page.getByRole("heading", { name: "Current season" }).boundingBox();
     expect(railBox!.x).toBeLessThan(seasonBox!.x);
     await page.evaluate(() => window.scrollTo(0, 900));
-    await expect.poll(async () => (await airing.boundingBox())?.y).toBeGreaterThanOrEqual(88);
-    await expect.poll(async () => (await airing.boundingBox())?.y).toBeLessThan(120);
+    const header = (await page.locator(".topbar").boundingBox())!;
+    await expect.poll(async () => (await airing.boundingBox())?.y).toBeGreaterThan(header.y + header.height);
+    await expect.poll(async () => (await airing.boundingBox())?.y).toBeLessThan(header.y + header.height + 24);
     await page.setViewportSize({ width: 1280, height: 1000 });
-    await expect(airing.getByRole("button", { name: /Next broadcast test/ })).toHaveCount(9);
+    await expect(airing.getByRole("button", { name: /Next broadcast test/ })).toHaveCount(12);
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect(airing).toHaveCSS("position", "sticky");
-    await expect(airing.getByRole("button", { name: /Next broadcast test/ })).toHaveCount(7);
+    await expect(airing.getByRole("button", { name: /Next broadcast test/ })).toHaveCount(8);
   } else {
     await expect(airing).toHaveCSS("position", "static");
   }

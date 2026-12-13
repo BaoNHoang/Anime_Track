@@ -9,7 +9,12 @@ function airingDisplayLimit() {
   if (typeof window === "undefined") return 5;
   if (window.innerWidth <= 580) return 10;
   if (window.innerWidth <= 900) return 6;
-  return Math.max(3, Math.min(12, Math.floor((window.innerHeight - 160) / 86)));
+  const styles = getComputedStyle(document.documentElement);
+  const headerHeight = parseFloat(styles.getPropertyValue("--topbar-height"));
+  const rowHeight = parseFloat(styles.getPropertyValue("--airing-row-height"));
+  const rowGap = parseFloat(styles.getPropertyValue("--airing-row-gap"));
+  const availableHeight = window.innerHeight - headerHeight - 70;
+  return Math.max(3, Math.min(12, Math.floor(availableHeight / (rowHeight + rowGap))));
 }
 
 export function AiringSchedule({

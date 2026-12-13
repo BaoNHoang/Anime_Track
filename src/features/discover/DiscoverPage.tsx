@@ -150,54 +150,56 @@ export function DiscoverPage() {
   const selectedMoreFeed = moreFeeds.some((option) => option.value === feed) ? feed : "";
 
   return (
-    <div className="page-stack">
+    <div className="page-stack page-stack--catalog">
       <h1 className="visually-hidden">Discover anime</h1>
       <LibraryTools />
 
-      <section className="query-panel query-panel--compact">
-        <div className="search-box">
-          <Search size={20} />
-          <input
-            value={query}
-            onChange={(event) => updateQuery(event.target.value)}
-            placeholder="Search by title"
-            aria-label="Search anime"
-          />
-          {query && (
-            <button onClick={() => updateQuery("")} aria-label="Clear search">
-              <X size={18} />
-            </button>
+      <section className="query-panel">
+        <div className="query-panel__primary">
+          <div className="search-box">
+            <Search size={20} />
+            <input
+              value={query}
+              onChange={(event) => updateQuery(event.target.value)}
+              placeholder="Search by title"
+              aria-label="Search anime"
+            />
+            {query && (
+              <button onClick={() => updateQuery("")} aria-label="Clear search">
+                <X size={18} />
+              </button>
+            )}
+          </div>
+
+          {!isSearching && (
+            <div className="discover-feed-row" role="group" aria-label="Browse categories">
+              <div className="filter-chips">
+                {featuredFeeds.map((option) => (
+                  <button
+                    key={option.value}
+                    type="button"
+                    className={feed === option.value ? "is-active" : ""}
+                    onClick={() => updateFeed(option.value)}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+              <select
+                className="discover-more-feeds"
+                aria-label="More browse categories"
+                data-active={selectedMoreFeed !== ""}
+                value={selectedMoreFeed}
+                onChange={(event) => updateFeed(event.target.value as AnimeBrowsePreset)}
+              >
+                <option value="" disabled>More categories</option>
+                {moreFeeds.map((option) => (
+                  <option value={option.value} key={option.value}>{option.label}</option>
+                ))}
+              </select>
+            </div>
           )}
         </div>
-
-        {!isSearching && (
-          <div className="discover-feed-row" role="group" aria-label="Browse categories">
-            <div className="filter-chips">
-              {featuredFeeds.map((option) => (
-                <button
-                  key={option.value}
-                  type="button"
-                  className={feed === option.value ? "is-active" : ""}
-                  onClick={() => updateFeed(option.value)}
-                >
-                  {option.label}
-                </button>
-              ))}
-            </div>
-            <select
-              className="discover-more-feeds"
-              aria-label="More browse categories"
-              data-active={selectedMoreFeed !== ""}
-              value={selectedMoreFeed}
-              onChange={(event) => updateFeed(event.target.value as AnimeBrowsePreset)}
-            >
-              <option value="" disabled>More categories</option>
-              {moreFeeds.map((option) => (
-                <option value={option.value} key={option.value}>{option.label}</option>
-              ))}
-            </select>
-          </div>
-        )}
 
         <div className="query-controls discover-quick-filters">
           <label>

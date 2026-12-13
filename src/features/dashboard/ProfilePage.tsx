@@ -125,23 +125,25 @@ function ProfileOverview() {
 
   return (
     <div className="dashboard-page">
-      <LibrarySyncControl />
       {showPersonalTracking && displayProfile ? (
         <header className="profile-hero">
           <ImageWithFallback
             className="profile-hero__banner"
             src={profileBannerSrc(displayProfile)}
             fallbackSrc={profileBanner(displayProfile.bannerId).src}
-            fallback={<span className="small-image-fallback" aria-hidden="true" />}
+            fallback={<span className="profile-hero__banner small-image-fallback" aria-hidden="true" />}
           />
           <div className="profile-hero__shade" />
+          <div className="profile-hero__actions">
+            <Link className="profile-hero__edit" to="/profile?edit=profile">Edit profile</Link>
+            <LibrarySyncControl />
+          </div>
           <div className="profile-hero__identity">
             <ImageWithFallback src={profileAvatarSrc(displayProfile)} fallbackSrc={profileAvatar(displayProfile.avatarId).src} fallback={<span className="small-image-fallback" aria-hidden="true" />} />
             <div>
               <h1>{displayProfile.username}</h1>
             </div>
           </div>
-          <Link className="profile-hero__edit" to="/profile?edit=profile">Edit profile</Link>
         </header>
       ) : (
         <h1 className="visually-hidden">Profile</h1>
