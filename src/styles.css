@@ -2605,10 +2605,6 @@ p {
   min-width: 0;
   grid-template-columns: minmax(0, 1fr);
   gap: 6px;
-  padding: 8px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  background: var(--surface);
 }
 
 .query-panel__primary {
