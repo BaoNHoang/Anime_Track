@@ -1945,15 +1945,9 @@ p {
   white-space: nowrap;
 }
 
-.activity-item__watch,
-.profile-release__copy span,
-.profile-release__copy time {
-  color: var(--muted);
-  font-size: 12px;
-}
-
 .activity-item__copy time,
-.profile-release__copy time {
+.profile-release__copy > :is(span, time) {
+  color: var(--muted);
   font-size: 11px;
 }
 
@@ -2035,11 +2029,12 @@ p {
 }
 
 .activity-item__watch {
+  color: var(--muted);
+  font-size: 12px;
   line-height: 1.4;
 }
 
 .activity-item__copy time {
-  color: var(--muted);
   font-weight: 700;
 }
 
