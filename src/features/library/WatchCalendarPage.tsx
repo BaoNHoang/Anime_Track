@@ -89,7 +89,7 @@ export function WatchCalendarPage() {
       <section className="watch-planner__overview" aria-label="Planner summary">
         <div>
           <CalendarDays size={18} />
-          <span><strong>{events.length}</strong> scheduled broadcasts this week</span>
+          <span><strong>{events.length}</strong> airings this week</span>
         </div>
         <div>
           <PlayCircle size={18} />
@@ -130,7 +130,7 @@ export function WatchCalendarPage() {
                           <ImageWithFallback src={item.anime.imageUrl} fallbackSrc={item.anime.largeImageUrl} loading="lazy" fallback={<span className="watch-planner__poster-fallback" />} />
                           <span>
                             <strong>{animeTitle(item)}</strong>
-                            <small>{premiere ? "Premiere" : "Scheduled broadcast"}</small>
+                            {premiere && <small>Premiere</small>}
                             <time dateTime={at.toISOString()}>{at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>
                           </span>
                         </button>
