@@ -13,3 +13,8 @@ it("shows timezone-correct broadcasts after premiere and excludes dropped titles
     new Date("2026-09-01T00:00:00Z"), new Date("2026-09-20T00:00:00Z"));
   expect(events.map((event) => event.at.toISOString())).toEqual(["2026-09-10T13:00:00.000Z", "2026-09-17T13:00:00.000Z"]);
 });
+
+it("ignores finished catalog titles even when they still have a broadcast time", () => {
+  const finished = { ...item, anime: { ...item.anime, status: "Finished Airing" } };
+  expect(watchCalendar([finished], new Date("2026-09-10Z"), new Date("2026-09-18Z"))).toEqual([]);
+});

@@ -1,9 +1,14 @@
 import type { TrackedAnime } from "../tracker/types";
 import { getNextAiringAt } from "./airing";
 
+export function isWatchCalendarCandidate({ anime, status }: TrackedAnime): boolean {
+  return status !== "dropped" && status !== "completed" &&
+    (anime.status === "Currently Airing" || anime.status === "Not yet aired");
+}
+
 export function watchCalendar(items: TrackedAnime[], start: Date, end: Date) {
   return items.flatMap((item) => {
-    if (item.status === "dropped" || item.status === "completed") return [];
+    if (!isWatchCalendarCandidate(item)) return [];
     const events: { item: TrackedAnime; at: Date; premiere: boolean }[] = [];
     const premiere = item.anime.startDate ? new Date(item.anime.startDate) : undefined;
     if (item.anime.status === "Not yet aired") {
