@@ -32,7 +32,7 @@ export function WatchCalendarPage() {
   const { items, isReady, setEpisodeWatched } = useTracker();
   const { openAnime } = useAnimePanel();
   const [offset, setOffset] = useState(0);
-  const [pick, setPick] = useState<TrackedAnime>();
+  const [pickedAnimeId, setPickedAnimeId] = useState<number>();
   const candidates = isReady ? items.filter(isWatchCalendarCandidate) : [];
   const catalog = useQueries({
     queries: candidates.map(({ anime }) => ({
@@ -68,14 +68,11 @@ export function WatchCalendarPage() {
   const watchable = items.filter(
     (item) => item.status === "watching" || item.status === "plan_to_watch"
   );
-  const active = items.filter((item) => item.status === "watching");
+  const active = watchable.filter((item) => item.status === "watching");
+  const pick = watchable.find((item) => item.anime.id === pickedAnimeId);
 
   function pickForTonight() {
-    setPick(
-      watchable.length
-        ? watchable[Math.floor(Math.random() * watchable.length)]
-        : undefined
-    );
+    setPickedAnimeId(watchable[Math.floor(Math.random() * watchable.length)]?.anime.id);
   }
 
   return (
@@ -155,7 +152,7 @@ export function WatchCalendarPage() {
                       </article>
                     ))}
                   </div>
-                ) : <p>{checkingSchedule ? "Checking schedule" : "No planned broadcasts"}</p>}
+                ) : !checkingSchedule && <p>No planned broadcasts</p>}
               </section>
             );
           })}
