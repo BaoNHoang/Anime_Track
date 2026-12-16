@@ -1,8 +1,10 @@
+import { useQueries } from "@tanstack/react-query";
 import { useState } from "react";
 import { useTracker } from "../../app/providers/useTracker";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
-import { watchCalendar } from "../../domain/anime/calendar";
+import { isWatchCalendarCandidate, watchCalendar } from "../../domain/anime/calendar";
 import type { TrackedAnime } from "../../domain/tracker/types";
+import { animeDetailsQueryOptions } from "../../hooks/useAnimeQueries";
 import {
   CalendarDays,
   ChevronLeft,
@@ -20,6 +22,7 @@ const dayHeading = new Intl.DateTimeFormat(undefined, {
 });
 const weekdayHeading = new Intl.DateTimeFormat(undefined, { weekday: "long" });
 const broadcastTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const CALENDAR_REFRESH_MS = 30 * 60 * 1000;
 
 function animeTitle(item: TrackedAnime) {
   return item.anime.titleEnglish || item.anime.title;
@@ -30,6 +33,20 @@ export function WatchCalendarPage() {
   const { openAnime } = useAnimePanel();
   const [offset, setOffset] = useState(0);
   const [pick, setPick] = useState<TrackedAnime>();
+  const candidates = isReady ? items.filter(isWatchCalendarCandidate) : [];
+  const catalog = useQueries({
+    queries: candidates.map(({ anime }) => ({
+      ...animeDetailsQueryOptions(anime.id),
+      refetchOnWindowFocus: true,
+      refetchInterval: CALENDAR_REFRESH_MS
+    }))
+  });
+  const schedule = candidates.flatMap((item, index) => {
+    const result = catalog[index];
+    return result.isSuccess ? [{ ...item, anime: result.data.anime }] : [];
+  });
+  const checkingSchedule = catalog.some((result) => result.isFetching);
+  const incompleteSchedule = catalog.some((result) => result.isError || result.fetchStatus === "paused");
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   today.setDate(today.getDate() + offset);
@@ -40,7 +57,7 @@ export function WatchCalendarPage() {
   });
   const end = new Date(today);
   end.setDate(end.getDate() + 7);
-  const events = watchCalendar(items, today, end);
+  const events = watchCalendar(schedule, today, end);
   const eventsByDay = new Map<string, typeof events>();
   for (const event of events) {
     const key = event.at.toDateString();
@@ -110,6 +127,9 @@ export function WatchCalendarPage() {
         <span>{dayHeading.format(today)} – {dayHeading.format(days[6])}</span>
       </div>
 
+      {checkingSchedule && <p role="status">Checking current airing times…</p>}
+      {!checkingSchedule && incompleteSchedule && <p role="status">Some airing times could not be checked.</p>}
+
       {!isReady ? (
         <p role="status">Loading your watch calendar…</p>
       ) : (
@@ -135,7 +155,7 @@ export function WatchCalendarPage() {
                       </article>
                     ))}
                   </div>
-                ) : <p>No planned broadcasts</p>}
+                ) : <p>{checkingSchedule ? "Checking schedule" : "No planned broadcasts"}</p>}
               </section>
             );
           })}
