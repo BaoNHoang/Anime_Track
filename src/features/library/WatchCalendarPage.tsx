@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useTracker } from "../../app/providers/useTracker";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
 import { watchCalendar } from "../../domain/anime/calendar";
@@ -18,6 +18,8 @@ const dayHeading = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric"
 });
+const weekdayHeading = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const broadcastTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
 
 function animeTitle(item: TrackedAnime) {
   return item.anime.titleEnglish || item.anime.title;
@@ -28,27 +30,23 @@ export function WatchCalendarPage() {
   const { openAnime } = useAnimePanel();
   const [offset, setOffset] = useState(0);
   const [pick, setPick] = useState<TrackedAnime>();
-  const today = useMemo(() => {
-    const value = new Date();
-    value.setHours(0, 0, 0, 0);
-    value.setDate(value.getDate() + offset);
-    return value;
-  }, [offset]);
-  const days = useMemo(
-    () => Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(today);
-      date.setDate(date.getDate() + index);
-      return date;
-    }),
-    [today]
-  );
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  today.setDate(today.getDate() + offset);
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() + index);
+    return date;
+  });
   const end = new Date(today);
   end.setDate(end.getDate() + 7);
   const events = watchCalendar(items, today, end);
   const eventsByDay = new Map<string, typeof events>();
   for (const event of events) {
     const key = event.at.toDateString();
-    eventsByDay.set(key, [...(eventsByDay.get(key) ?? []), event]);
+    const dayEvents = eventsByDay.get(key);
+    if (dayEvents) dayEvents.push(event);
+    else eventsByDay.set(key, [event]);
   }
   const watchable = items.filter(
     (item) => item.status === "watching" || item.status === "plan_to_watch"
@@ -120,7 +118,7 @@ export function WatchCalendarPage() {
             const dayEvents = eventsByDay.get(day.toDateString()) ?? [];
             return (
               <section className="watch-planner__day" key={day.toISOString()}>
-                <h2>{index === 0 && offset === 0 ? "Today" : day.toLocaleDateString(undefined, { weekday: "long" })}</h2>
+                <h2>{index === 0 && offset === 0 ? "Today" : weekdayHeading.format(day)}</h2>
                 <time dateTime={day.toISOString()}>{dayHeading.format(day)}</time>
                 {dayEvents.length ? (
                   <div>
@@ -131,7 +129,7 @@ export function WatchCalendarPage() {
                           <span>
                             <strong>{animeTitle(item)}</strong>
                             {premiere && <small>Premiere</small>}
-                            <time dateTime={at.toISOString()}>{at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>
+                            <time dateTime={at.toISOString()}>{broadcastTime.format(at)}</time>
                           </span>
                         </button>
                       </article>
