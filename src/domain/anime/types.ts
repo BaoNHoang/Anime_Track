@@ -17,6 +17,7 @@ export interface Anime {
   year?: number;
   season?: string;
   startDate?: string;
+  endDate?: string;
   broadcast?: {
     day?: string;
     time?: string;

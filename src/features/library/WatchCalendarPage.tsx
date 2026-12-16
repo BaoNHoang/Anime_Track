@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
+import { useQueries } from "@tanstack/react-query";
+import { useState } from "react";
 import { useTracker } from "../../app/providers/useTracker";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
-import { watchCalendar } from "../../domain/anime/calendar";
+import { isWatchCalendarCandidate, watchCalendar } from "../../domain/anime/calendar";
 import type { TrackedAnime } from "../../domain/tracker/types";
+import { animeDetailsQueryOptions } from "../../hooks/useAnimeQueries";
 import {
   CalendarDays,
   ChevronLeft,
@@ -18,6 +20,9 @@ const dayHeading = new Intl.DateTimeFormat(undefined, {
   month: "short",
   day: "numeric"
 });
+const weekdayHeading = new Intl.DateTimeFormat(undefined, { weekday: "long" });
+const broadcastTime = new Intl.DateTimeFormat(undefined, { hour: "numeric", minute: "2-digit" });
+const CALENDAR_REFRESH_MS = 30 * 60 * 1000;
 
 function animeTitle(item: TrackedAnime) {
   return item.anime.titleEnglish || item.anime.title;
@@ -27,40 +32,47 @@ export function WatchCalendarPage() {
   const { items, isReady, setEpisodeWatched } = useTracker();
   const { openAnime } = useAnimePanel();
   const [offset, setOffset] = useState(0);
-  const [pick, setPick] = useState<TrackedAnime>();
-  const today = useMemo(() => {
-    const value = new Date();
-    value.setHours(0, 0, 0, 0);
-    value.setDate(value.getDate() + offset);
-    return value;
-  }, [offset]);
-  const days = useMemo(
-    () => Array.from({ length: 7 }, (_, index) => {
-      const date = new Date(today);
-      date.setDate(date.getDate() + index);
-      return date;
-    }),
-    [today]
-  );
+  const [pickedAnimeId, setPickedAnimeId] = useState<number>();
+  const candidates = isReady ? items.filter(isWatchCalendarCandidate) : [];
+  const catalog = useQueries({
+    queries: candidates.map(({ anime }) => ({
+      ...animeDetailsQueryOptions(anime.id),
+      refetchOnWindowFocus: true,
+      refetchInterval: CALENDAR_REFRESH_MS
+    }))
+  });
+  const schedule = candidates.flatMap((item, index) => {
+    const result = catalog[index];
+    return result.isSuccess ? [{ ...item, anime: result.data.anime }] : [];
+  });
+  const checkingSchedule = catalog.some((result) => result.isFetching);
+  const incompleteSchedule = catalog.some((result) => result.isError || result.fetchStatus === "paused");
+  const today = new Date();
+  today.setHours(0, 0, 0, 0);
+  today.setDate(today.getDate() + offset);
+  const days = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(today);
+    date.setDate(date.getDate() + index);
+    return date;
+  });
   const end = new Date(today);
   end.setDate(end.getDate() + 7);
-  const events = watchCalendar(items, today, end);
+  const events = watchCalendar(schedule, today, end);
   const eventsByDay = new Map<string, typeof events>();
   for (const event of events) {
     const key = event.at.toDateString();
-    eventsByDay.set(key, [...(eventsByDay.get(key) ?? []), event]);
+    const dayEvents = eventsByDay.get(key);
+    if (dayEvents) dayEvents.push(event);
+    else eventsByDay.set(key, [event]);
   }
   const watchable = items.filter(
     (item) => item.status === "watching" || item.status === "plan_to_watch"
   );
-  const active = items.filter((item) => item.status === "watching");
+  const active = watchable.filter((item) => item.status === "watching");
+  const pick = watchable.find((item) => item.anime.id === pickedAnimeId);
 
   function pickForTonight() {
-    setPick(
-      watchable.length
-        ? watchable[Math.floor(Math.random() * watchable.length)]
-        : undefined
-    );
+    setPickedAnimeId(watchable[Math.floor(Math.random() * watchable.length)]?.anime.id);
   }
 
   return (
@@ -89,7 +101,7 @@ export function WatchCalendarPage() {
       <section className="watch-planner__overview" aria-label="Planner summary">
         <div>
           <CalendarDays size={18} />
-          <span><strong>{events.length}</strong> scheduled broadcasts this week</span>
+          <span><strong>{events.length}</strong> airings this week</span>
         </div>
         <div>
           <PlayCircle size={18} />
@@ -112,6 +124,9 @@ export function WatchCalendarPage() {
         <span>{dayHeading.format(today)} – {dayHeading.format(days[6])}</span>
       </div>
 
+      {checkingSchedule && <p role="status">Checking current airing times…</p>}
+      {!checkingSchedule && incompleteSchedule && <p role="status">Some airing times could not be checked.</p>}
+
       {!isReady ? (
         <p role="status">Loading your watch calendar…</p>
       ) : (
@@ -120,7 +135,7 @@ export function WatchCalendarPage() {
             const dayEvents = eventsByDay.get(day.toDateString()) ?? [];
             return (
               <section className="watch-planner__day" key={day.toISOString()}>
-                <h2>{index === 0 && offset === 0 ? "Today" : day.toLocaleDateString(undefined, { weekday: "long" })}</h2>
+                <h2>{index === 0 && offset === 0 ? "Today" : weekdayHeading.format(day)}</h2>
                 <time dateTime={day.toISOString()}>{dayHeading.format(day)}</time>
                 {dayEvents.length ? (
                   <div>
@@ -130,14 +145,14 @@ export function WatchCalendarPage() {
                           <ImageWithFallback src={item.anime.imageUrl} fallbackSrc={item.anime.largeImageUrl} loading="lazy" fallback={<span className="watch-planner__poster-fallback" />} />
                           <span>
                             <strong>{animeTitle(item)}</strong>
-                            <small>{premiere ? "Premiere" : "Scheduled broadcast"}</small>
-                            <time dateTime={at.toISOString()}>{at.toLocaleTimeString(undefined, { hour: "numeric", minute: "2-digit" })}</time>
+                            {premiere && <small>Premiere</small>}
+                            <time dateTime={at.toISOString()}>{broadcastTime.format(at)}</time>
                           </span>
                         </button>
                       </article>
                     ))}
                   </div>
-                ) : <p>No planned broadcasts</p>}
+                ) : !checkingSchedule && <p>No planned broadcasts</p>}
               </section>
             );
           })}
