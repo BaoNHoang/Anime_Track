@@ -225,6 +225,7 @@ function parseAnime(value: unknown, index: number): Anime {
       value.startDate,
       `Item ${index + 1} premiere date`
     ),
+    endDate: optionalString(value.endDate, `Item ${index + 1} final air date`),
     broadcast: isRecord(broadcast)
       ? {
           day: optionalString(

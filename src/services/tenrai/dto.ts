@@ -29,6 +29,7 @@ export interface TenraiAnimeDto {
   year?: number | null;
   aired?: {
     from?: string | null;
+    to?: string | null;
   } | null;
   broadcast?: {
     day?: string | null;

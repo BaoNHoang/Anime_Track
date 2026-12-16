@@ -43,6 +43,10 @@ export function mapTenraiAnime(dto: TenraiAnimeDto): Anime {
       dto.aired?.from && !Number.isNaN(Date.parse(dto.aired.from))
         ? dto.aired.from
         : undefined,
+    endDate:
+      dto.aired?.to && !Number.isNaN(Date.parse(dto.aired.to))
+        ? dto.aired.to
+        : undefined,
     broadcast: dto.broadcast
       ? {
           day: dto.broadcast.day ?? undefined,
