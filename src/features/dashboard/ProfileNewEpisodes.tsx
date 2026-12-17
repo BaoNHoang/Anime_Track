@@ -37,7 +37,7 @@ export function ProfileNewEpisodes({ items }: { items: TrackedAnime[] }) {
                 </span>
                 <span className="profile-release__copy">
                   <strong>{anime.titleEnglish || anime.title}</strong>
-                  <span>{episode.episodeNumber ? `Episode ${episode.episodeNumber} aired` : "A scheduled episode aired"}</span>
+                  {episode.episodeNumber ? <span>Episode {episode.episodeNumber} aired</span> : null}
                   <time dateTime={episode.releasedAt}>{releaseTimeFormatter.format(new Date(episode.releasedAt))}</time>
                 </span>
               </button>

@@ -114,12 +114,13 @@ test("profile shows only new episodes for current-season shows being watched", a
   const tracked = [
     { ...items[0], anime: { ...anime(910, "Current watch"), status: "Currently Airing", season, year: now.getUTCFullYear() } },
     { ...items[0], anime: { ...anime(911, "Planned show"), status: "Currently Airing", season, year: now.getUTCFullYear() }, status: "plan_to_watch" },
-    { ...items[0], anime: { ...anime(912, "Last season watch"), status: "Currently Airing", season: "other", year: now.getUTCFullYear() } }
+    { ...items[0], anime: { ...anime(912, "Last season watch"), status: "Currently Airing", season: "other", year: now.getUTCFullYear() } },
+    { ...items[0], anime: { ...anime(913, "Schedule-only watch"), status: "Currently Airing", season, year: now.getUTCFullYear() } }
   ];
   const notifications = tracked.map((item) => ({
     id: `${item.anime.id}:episode`, kind: "episode", animeId: item.anime.id,
     title: item.anime.title, imageUrl: "", releasedAt,
-    trackingStatus: item.status, episodeNumber: 3
+    trackingStatus: item.status, episodeNumber: item.anime.id === 913 ? undefined : 3
   }));
   const notificationState = { lastCheckedAt: now.toISOString(), notifications, seenSeasonIds: [] };
   await page.addInitScript(({ seedItems, state }) => {
@@ -132,17 +133,20 @@ test("profile shows only new episodes for current-season shows being watched", a
     favorites: { anime: [], characters: [], studios: [], directors: [] }
   } } }));
   await page.route("**/api/library/summary", (route) => route.fulfill({ json: { summary: {
-    stats: { total: 3, watching: 2, completed: 0, episodesWatched: 3, daysWatched: 0 },
+    stats: { total: tracked.length, watching: 3, completed: 0, episodesWatched: 3, daysWatched: 0 },
     statusCounts: { completed: 0, plan_to_watch: 1 },
     recentItems: tracked, favoriteGenres: [], airingItems: tracked
   } } }));
-  await page.route("**/api/library?*", (route) => route.fulfill({ json: { items: tracked, total: 3 } }));
+  await page.route("**/api/library?*", (route) => route.fulfill({ json: { items: tracked, total: tracked.length } }));
   await page.route("**/api/notifications", (route) => route.fulfill({ json: notificationState }));
 
   await page.goto("/profile", { waitUntil: "domcontentloaded" });
   const newEpisodes = page.locator(".dashboard-new-episodes");
   await expect(newEpisodes.getByRole("heading", { name: "New episodes" })).toBeVisible();
   await expect(newEpisodes.getByRole("button", { name: /Current watch.*Episode 3 aired/ })).toBeVisible();
+  const scheduledCard = newEpisodes.getByRole("button", { name: /Schedule-only watch/ });
+  await expect(scheduledCard.locator("time")).toHaveAttribute("datetime", releasedAt);
+  await expect(scheduledCard).not.toContainText("A scheduled episode aired");
   await expect(newEpisodes.getByRole("button", { name: /Planned show/ })).toHaveCount(0);
   await expect(newEpisodes.getByRole("button", { name: /Last season watch/ })).toHaveCount(0);
 });
