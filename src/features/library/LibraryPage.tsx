@@ -5,7 +5,7 @@ import {
   Search,
   X
 } from "../../components/OwnedIcons";
-import { useDeferredValue, useMemo, useState } from "react";
+import { useCallback, useDeferredValue, useMemo, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { LibraryTools } from "./LibraryTools";
 import {
@@ -24,7 +24,7 @@ import { displayUserScore } from "../../domain/tracker/score";
 
 type Filter = "all" | TrackingStatus;
 type Sort = "updated" | "title" | "score" | "progress" | "added";
-const LIBRARY_PAGE_SIZE = 60;
+const TARGET_PAGE_SIZE = 60;
 
 export function LibraryPage() {
   const { isReady, items, syncError, syncStatus } = useTracker();
@@ -39,9 +39,18 @@ export function LibraryPage() {
   const [genre, setGenre] = useState("all");
   const [minimumScore, setMinimumScore] = useState("0");
   const [sort, setSort] = useState<Sort>("updated");
-  const [pageState, setPageState] = useState({ filter, page: 1 });
-  const page = pageState.filter === filter ? pageState.page : 1;
-  const setPage = (nextPage: number) => setPageState({ filter, page: nextPage });
+  const [pageState, setPageState] = useState({ filter, start: 0 });
+  const [columnCount, setColumnCount] = useState(1);
+  const measureGrid = useCallback((grid: HTMLElement | null) => {
+    if (!grid) return;
+    const observer = new ResizeObserver(() => {
+      const columns = getComputedStyle(grid).gridTemplateColumns.split(" ").length;
+      setColumnCount(columns);
+    });
+    observer.observe(grid);
+    return () => observer.disconnect();
+  }, []);
+  const resetPage = () => setPageState({ filter, start: 0 });
   const [frozenRecentOrder, setFrozenRecentOrder] = useState<number[]>();
   const deferredQuery = useDeferredValue(query);
   const setFilter = (next: Filter) => {
@@ -51,7 +60,7 @@ export function LibraryPage() {
       else updated.set("status", next);
       return updated;
     });
-    setPage(1);
+    setPageState({ filter: next, start: 0 });
   };
   const frozenRecentPositions = useMemo(
     () =>
@@ -171,17 +180,17 @@ export function LibraryPage() {
     setSort("updated");
     setFrozenRecentOrder(undefined);
   };
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredItems.length / LIBRARY_PAGE_SIZE)
-  );
-  const activePage = Math.min(page, totalPages);
+  const pageSize = Math.ceil(TARGET_PAGE_SIZE / columnCount) * columnCount;
+  const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
+  const savedStart = pageState.filter === filter ? pageState.start : 0;
+  const activePage = Math.min(Math.floor(savedStart / pageSize) + 1, totalPages);
   const visibleItems = filteredItems.slice(
-    (activePage - 1) * LIBRARY_PAGE_SIZE,
-    activePage * LIBRARY_PAGE_SIZE
+    (activePage - 1) * pageSize,
+    activePage * pageSize
   );
   const changePage = (nextPage: number) => {
-    setPage(Math.min(Math.max(1, nextPage), totalPages));
+    const boundedPage = Math.min(Math.max(1, nextPage), totalPages);
+    setPageState({ filter, start: (boundedPage - 1) * pageSize });
     window.requestAnimationFrame(() => {
       document.getElementById("library-results")?.scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -239,7 +248,7 @@ export function LibraryPage() {
               value={query}
               onChange={(event) => {
                 setQuery(event.target.value);
-                setPage(1);
+                resetPage();
               }}
               placeholder="Search titles, studios, genres, or notes"
               aria-label="Search library"
@@ -248,7 +257,7 @@ export function LibraryPage() {
               <button
                 onClick={() => {
                   setQuery("");
-                  setPage(1);
+                  resetPage();
                 }}
                 aria-label="Clear library search"
               >
@@ -284,7 +293,7 @@ export function LibraryPage() {
               value={type}
               onChange={(event) => {
                 setType(event.target.value);
-                setPage(1);
+                resetPage();
               }}
             >
               <option value="all">All types</option>
@@ -299,7 +308,7 @@ export function LibraryPage() {
               value={genre}
               onChange={(event) => {
                 setGenre(event.target.value);
-                setPage(1);
+                resetPage();
               }}
             >
               <option value="all">All genres</option>
@@ -314,7 +323,7 @@ export function LibraryPage() {
               value={minimumScore}
               onChange={(event) => {
                 setMinimumScore(event.target.value);
-                setPage(1);
+                resetPage();
               }}
             >
               <option value="0">Any score</option>
@@ -330,7 +339,7 @@ export function LibraryPage() {
               onChange={(event) => {
                 setSort(event.target.value as Sort);
                 setFrozenRecentOrder(undefined);
-                setPage(1);
+                resetPage();
               }}
             >
               <option value="updated">Recently updated</option>
@@ -354,7 +363,7 @@ export function LibraryPage() {
       </div>
 
       {filteredItems.length ? (
-        <section className="library-grid">
+        <section className="library-grid" ref={measureGrid}>
           {visibleItems.map((item) => (
             <LibraryCard
               item={item}
@@ -389,7 +398,7 @@ export function LibraryPage() {
           )}
         </section>
       )}
-      {filteredItems.length > LIBRARY_PAGE_SIZE && (
+      {totalPages > 1 && (
         <nav className="pagination" aria-label="Library pages">
           <button
             className="pagination__button"
