@@ -3394,7 +3394,6 @@ p {
 }
 
 .watch-planner__continue p,
-.watch-planner__overview p,
 .watch-planner__day > p {
   color: var(--muted);
   font-size: 12px;
@@ -3431,6 +3430,7 @@ p {
 
 .watch-planner__overview {
   flex-wrap: wrap;
+  justify-content: flex-start;
   padding: 13px 0;
   border-block: 1px solid var(--border);
 }
@@ -3448,11 +3448,6 @@ p {
 
 .watch-planner__overview strong {
   font-size: 15px;
-}
-
-.watch-planner__overview p {
-  max-width: 360px;
-  margin: 0 0 0 auto;
 }
 
 .watch-planner__controls {
@@ -5310,7 +5305,6 @@ p {
     gap: 10px;
   }
 
-  .watch-planner__overview p,
   .watch-planner__controls > span {
     margin-left: 0;
   }
