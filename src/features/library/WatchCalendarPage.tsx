@@ -107,7 +107,6 @@ export function WatchCalendarPage() {
           <PlayCircle size={18} />
           <span><strong>{active.length}</strong> titles in progress</span>
         </div>
-        <p>Broadcast times are weekly estimates. Streaming releases, breaks, and delays can differ.</p>
       </section>
 
       <div className="watch-planner__controls" aria-label="Calendar range">
