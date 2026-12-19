@@ -27,45 +27,38 @@ const router = createBrowserRouter([
         const { DashboardPage } = await import("../features/dashboard/DashboardPage");
         return { Component: DashboardPage };
       } },
-      {
-        path: "/profile",
-        lazy: async () => {
-          const { ProfilePage } = await import("../features/dashboard/ProfilePage");
-          return { Component: () => <RequireAuth><ProfilePage /></RequireAuth> };
-        }
-      },
       { path: "/discover", lazy: async () => {
         const { DiscoverPage } = await import("../features/discover/DiscoverPage");
         return { Component: DiscoverPage };
-      } },
-      { path: "/calendar", lazy: async () => {
-        const { WatchCalendarPage } = await import("../features/library/WatchCalendarPage");
-        return { Component: () => <RequireAuth><WatchCalendarPage /></RequireAuth> };
       } },
       { path: "/news", lazy: async () => {
         const { NewsPage } = await import("../features/news/NewsPage");
         return { Component: NewsPage };
       } },
       {
-        path: "/library",
-        lazy: async () => {
-          const { LibraryPage } = await import("../features/library/LibraryPage");
-          return { Component: () => <RequireAuth><LibraryPage /></RequireAuth> };
-        }
-      },
-      {
-        path: "/settings",
-        lazy: async () => {
-          const { SettingsPage } = await import("../features/settings/SettingsPage");
-          return { Component: () => <RequireAuth><SettingsPage /></RequireAuth> };
-        }
-      },
-      {
-        path: "/notifications",
-        lazy: async () => {
-          const { NotificationsPage } = await import("../features/notifications/NotificationsPage");
-          return { Component: () => <RequireAuth><NotificationsPage /></RequireAuth> };
-        }
+        Component: RequireAuth,
+        children: [
+          { path: "/profile", lazy: async () => {
+            const { ProfilePage } = await import("../features/dashboard/ProfilePage");
+            return { Component: ProfilePage };
+          } },
+          { path: "/calendar", lazy: async () => {
+            const { WatchCalendarPage } = await import("../features/library/WatchCalendarPage");
+            return { Component: WatchCalendarPage };
+          } },
+          { path: "/library", lazy: async () => {
+            const { LibraryPage } = await import("../features/library/LibraryPage");
+            return { Component: LibraryPage };
+          } },
+          { path: "/settings", lazy: async () => {
+            const { SettingsPage } = await import("../features/settings/SettingsPage");
+            return { Component: SettingsPage };
+          } },
+          { path: "/notifications", lazy: async () => {
+            const { NotificationsPage } = await import("../features/notifications/NotificationsPage");
+            return { Component: NotificationsPage };
+          } }
+        ]
       },
       { path: "/year-in-review", lazy: async () => {
         const { YearInReviewPage } = await import("../features/stats/YearInReviewPage");

@@ -18,7 +18,7 @@ import {
 } from "../../domain/tracker/import";
 import { exportLibraryCsv, parseLibraryCsv } from "../../domain/tracker/csv";
 import { parseMyAnimeListXml } from "../../domain/tracker/xml";
-import { previewLibraryImport } from "../../domain/tracker/importPreview";
+import { prepareLibraryImport } from "../../domain/tracker/importPreview";
 import type { TrackedAnime } from "../../domain/tracker/types";
 import { useAppUpdateStatus } from "../../hooks/useAppUpdateStatus";
 import { useCloudAuth } from "../../app/providers/useCloudAuth";
@@ -51,7 +51,7 @@ export function SettingsPage() {
     name: string; format: "mal" | "banime"; items: TrackedAnime[];
   }>();
   const preview = useMemo(() => pendingImport
-    ? previewLibraryImport(items, pendingImport.items)
+    ? prepareLibraryImport(items, pendingImport.items).preview
     : undefined, [items, pendingImport]);
   const [importUndoToken, setImportUndoToken] = useState<number>();
   const [importMessage, setImportMessage] = useState<{

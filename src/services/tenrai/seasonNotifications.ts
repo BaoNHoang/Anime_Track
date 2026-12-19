@@ -22,17 +22,19 @@ export async function findUpcomingSeasonNotifications(
 ): Promise<SeasonNotificationResult> {
   const trackedIds = new Set(items.map((item) => item.anime.id));
   const seenIds = new Set(previouslySeenIds);
-  const sequelSources = new Map<number, TrackedAnime>();
 
   // Keep this background scan sequential. Enqueuing the whole library at once
   // would place foreground Discover requests behind one rate-limit slot per
   // tracked title on a cold cache.
-  const sources = items.filter((item) => item.status !== "dropped");
+  const sources = items.filter(
+    (item): item is TrackedAnime & { status: ReleaseNotification["trackingStatus"] } =>
+      item.status !== "dropped"
+  );
+  const sequelSources = new Map<number, (typeof sources)[number]>();
   const offset = (options.offset ?? 0) % Math.max(1, sources.length);
   const batch = [...sources.slice(offset), ...sources.slice(0, offset)].slice(0, options.limit ?? sources.length);
   for (const item of batch) {
     options.signal?.throwIfAborted();
-    if (item.status === "dropped") continue;
     let sequels: number[];
     try {
       sequels = await getAnimeSequels(item.anime.id, options.signal);
@@ -47,7 +49,6 @@ export async function findUpcomingSeasonNotifications(
   const notifications: ReleaseNotification[] = [];
   for (const [sequelId, source] of sequelSources) {
     options.signal?.throwIfAborted();
-    if (source.status === "dropped") continue;
     if (seenIds.has(sequelId)) continue;
     if (trackedIds.has(sequelId)) {
       seenIds.add(sequelId);

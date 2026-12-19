@@ -28,7 +28,7 @@ const TARGET_PAGE_SIZE = 60;
 
 export function LibraryPage() {
   const { isReady, items, syncError, syncStatus } = useTracker();
-  const { configured, initialized, user } = useCloudAuth();
+  const { user } = useCloudAuth();
   const { profile: localProfile } = useLocalProfile();
   const scoreScale = user?.scoreScale ?? localProfile.scoreScale;
   const [searchParams, setSearchParams] = useSearchParams();
@@ -201,26 +201,7 @@ export function LibraryPage() {
     });
   };
 
-  if (configured && (!initialized || !user)) {
-    if (!initialized) return <RouteSkeleton label="Loading your library" />;
-
-    return (
-      <div className="page-stack">
-        <h1 className="visually-hidden">Library</h1>
-        <section className="empty-state empty-state--large">
-          <span className="empty-state__icon">
-            <LibraryBig size={28} />
-          </span>
-          <strong>Sign in to view your library.</strong>
-          <Link className="button" to="/account">
-            Sign in
-          </Link>
-        </section>
-      </div>
-    );
-  }
-
-  if (configured && user && !isReady) {
+  if (!isReady) {
     if (syncStatus === "error") {
       return (
         <ErrorState

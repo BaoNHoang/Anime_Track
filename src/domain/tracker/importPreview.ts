@@ -9,9 +9,9 @@ export interface ImportPreview {
   examples: string[];
 }
 
-export function previewLibraryImport(
+export function prepareLibraryImport(
   current: TrackedAnime[], imported: TrackedAnime[], options: MergeTrackedAnimeOptions = {}
-): ImportPreview {
+): { preview: ImportPreview; merged: TrackedAnime[] } {
   const currentById = new Map(current.map((item) => [item.anime.id, item]));
   let added = 0;
   let updated = 0;
@@ -25,11 +25,13 @@ export function previewLibraryImport(
     else added += 1;
     if (examples.length < 8) examples.push(item.anime.titleEnglish || item.anime.title);
   }
-  return {
+  const merged = mergeTrackedAnime(current, imported, options);
+  const preview = {
     added,
     updated,
     unchanged: Math.max(0, imported.length - added - updated),
-    total: mergeTrackedAnime(current, imported, options).length,
+    total: merged.length,
     examples
   };
+  return { preview, merged };
 }

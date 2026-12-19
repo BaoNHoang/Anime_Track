@@ -1,13 +1,12 @@
-import { Fragment, type ReactNode } from "react";
-import { Navigate, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { useCloudAuth } from "../app/providers/useCloudAuth";
 import { RouteSkeleton } from "./LoadingState";
 
-export function RequireAuth({ children }: { children: ReactNode }) {
+export function RequireAuth() {
   const { configured, initialized, user } = useCloudAuth();
   const location = useLocation();
 
-  if (!configured) return children;
+  if (!configured) return <Outlet />;
 
   if (!initialized) {
     return <RouteSkeleton label="Loading your account" />;
@@ -23,5 +22,5 @@ export function RequireAuth({ children }: { children: ReactNode }) {
     );
   }
 
-  return <Fragment key={user.id}>{children}</Fragment>;
+  return <Outlet key={user.id} />;
 }

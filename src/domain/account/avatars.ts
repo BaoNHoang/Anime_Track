@@ -37,8 +37,6 @@ export const PROFILE_AVATARS = [
   ...MUSHOKU_TENSEI_AVATARS
 ] as const;
 
-export type ProfileAvatarId = (typeof PROFILE_AVATARS)[number]["id"];
-
 export function profileAvatar(avatarId: string) {
   return PROFILE_AVATARS.find((avatar) => avatar.id === avatarId) ??
     PROFILE_AVATARS[0];
