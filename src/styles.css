@@ -1385,10 +1385,6 @@ p {
   background: color-mix(in srgb, var(--warning) 7%, var(--surface));
 }
 
-.eyebrow {
-  display: none;
-}
-
 .section-header,
 .results-heading {
   display: flex;

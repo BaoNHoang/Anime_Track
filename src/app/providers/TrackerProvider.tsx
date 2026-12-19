@@ -7,8 +7,7 @@ import {
   type PropsWithChildren
 } from "react";
 import type { Anime } from "../../domain/anime/types";
-import { mergeTrackedAnime } from "../../domain/tracker/merge";
-import { previewLibraryImport } from "../../domain/tracker/importPreview";
+import { prepareLibraryImport } from "../../domain/tracker/importPreview";
 import { MAX_LIBRARY_ITEMS } from "../../domain/tracker/import";
 import { resolveTrackingProgress } from "../../domain/tracker/progress";
 import {
@@ -36,13 +35,12 @@ import {
 
 import { libraryOutbox } from "../../services/storage/libraryOutbox";
 
-const accountAuthEnabled =
-  import.meta.env.VITE_ACCOUNT_AUTH_ENABLED === "true";
 const EMPTY_ITEMS: TrackedAnime[] = [];
 
 export function TrackerProvider({ children }: PropsWithChildren) {
+  const { configured, user, initialized } = useCloudAuth();
   const [items, setItems] = useState<TrackedAnime[]>(() =>
-    accountAuthEnabled ? [] : trackerRepository.getAll()
+    configured ? EMPTY_ITEMS : trackerRepository.getAll()
   );
   const [syncStatus, setSyncStatus] = useState<
     "local" | "syncing" | "synced" | "error"
@@ -66,10 +64,8 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   const syncedUserRef = useRef<string | undefined>(undefined);
   const lastCloudReadRef = useRef<CloudLibraryVerification>({});
   const refreshFlightRef = useRef<{ owner: string; promise: Promise<boolean> } | undefined>(undefined);
-  const { configured, user, initialized } = useCloudAuth();
   const userId = user?.id;
   const activeUserIdRef = useRef(userId);
-  const canManage = !configured || Boolean(user && hydratedUserId === user.id);
   const isReady =
     !configured || Boolean(user && hydratedUserId === user.id);
   const isLoadingUncachedLibrary = Boolean(userId && uncachedUserId === userId && !isReady);
@@ -77,6 +73,20 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   useEffect(() => {
     activeUserIdRef.current = userId;
   }, [userId]);
+
+  const enqueueCloud = useCallback(() => {
+    const owner = activeUserIdRef.current;
+    if (!owner) return;
+    setSyncStatus("syncing");
+    setSyncError(undefined);
+    void libraryOutbox.flush(owner, () => activeUserIdRef.current === owner)
+      .then(() => { if (activeUserIdRef.current === owner) setSyncStatus("synced"); })
+      .catch((error: unknown) => {
+        if (activeUserIdRef.current !== owner) return;
+        setSyncStatus("error");
+        setSyncError(error instanceof Error ? error.message : "Sync failed.");
+      });
+  }, []);
 
   const saveItems = useCallback((next: TrackedAnime[], trackChanges = true) => {
     const owner = activeUserIdRef.current;
@@ -93,11 +103,12 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     if (owner) {
       const verification = lastCloudReadRef.current;
       void cloudLibraryCache.save(owner, next, trackChanges ? { revision: verification.revision } : verification);
+      if (trackChanges) enqueueCloud();
     } else {
       trackerRepository.save(next);
     }
     return true;
-  }, []);
+  }, [enqueueCloud]);
 
   const readCloudLibrary = useCallback(async (owner: string, isCancelled?: () => boolean) => {
     const beforeRequest = itemsRef.current;
@@ -110,20 +121,6 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     if (next) saveItems(next, false);
     return true;
   }, [saveItems]);
-
-  const enqueueCloud = useCallback(() => {
-    if (!userId) return;
-    const owner = userId;
-    setSyncStatus("syncing");
-    setSyncError(undefined);
-    void libraryOutbox.flush(owner, () => activeUserIdRef.current === owner)
-      .then(() => { if (activeUserIdRef.current === owner) setSyncStatus("synced"); })
-      .catch((error: unknown) => {
-        if (activeUserIdRef.current !== owner) return;
-        setSyncStatus("error");
-        setSyncError(error instanceof Error ? error.message : "Sync failed.");
-      });
-  }, [userId]);
 
   useEffect(() => {
     window.addEventListener("online", enqueueCloud);
@@ -243,15 +240,12 @@ export function TrackerProvider({ children }: PropsWithChildren) {
 
   const addAnime = useCallback(
     (anime: Anime, status: TrackingStatus = "plan_to_watch") => {
-      if (!canManage) return;
+      if (!isReady) return;
       if (itemsRef.current.some((item) => item.anime.id === anime.id)) return;
       const created = trackerRepository.create(anime, status);
-      if (!saveItems([created, ...itemsRef.current])) return;
-      if (user) {
-        enqueueCloud();
-      }
+      saveItems([created, ...itemsRef.current]);
     },
-    [canManage, enqueueCloud, saveItems, user]
+    [isReady, saveItems]
   );
 
   const updateAnime = useCallback(
@@ -261,7 +255,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
         Pick<TrackedAnime, "status" | "progress" | "episodeHistory" | "releaseNotificationMode" | "userScore" | "notes">
       >
     ) => {
-      if (!canManage) return false;
+      if (!isReady) return false;
       let updatedItem: TrackedAnime | undefined;
       const next = itemsRef.current.map((item) => {
         if (item.anime.id !== animeId) return item;
@@ -290,14 +284,9 @@ export function TrackerProvider({ children }: PropsWithChildren) {
         };
         return updatedItem;
       });
-      if (!updatedItem) return false;
-      if (!saveItems(next)) return false;
-      if (user) {
-        enqueueCloud();
-      }
-      return true;
+      return Boolean(updatedItem) && saveItems(next);
     },
-    [canManage, enqueueCloud, saveItems, user]
+    [isReady, saveItems]
   );
 
   const setEpisodeWatched = useCallback(
@@ -324,39 +313,34 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   );
 
   const startRewatch = useCallback((animeId: number) => {
-    if (!canManage) return;
+    if (!isReady) return;
     const item = itemsRef.current.find((entry) => entry.anime.id === animeId);
     if (!item) return;
     const rewatch = createRewatch(item);
     if (!saveItems(itemsRef.current.map((entry) => entry === item ? rewatch : entry))) return;
     setEpisodeUndo(undefined);
-    if (user) enqueueCloud();
-  }, [canManage, enqueueCloud, saveItems, user]);
+  }, [isReady, saveItems]);
 
   const dismissEpisodeUndo = useCallback(() => setEpisodeUndo(undefined), []);
   const undoEpisode = useCallback(() => {
-    if (!canManage || !episodeUndo || episodeUndo.owner !== activeUserIdRef.current) return;
+    if (!isReady || !episodeUndo || episodeUndo.owner !== activeUserIdRef.current) return;
     const current = itemsRef.current.find((item) => item.anime.id === episodeUndo.before.anime.id);
     const restored = current && undoEpisodeUpdate(current, episodeUndo.before, episodeUndo.after);
     if (current && restored) {
       const next = { ...current, ...restored, updatedAt: new Date().toISOString() };
       if (!saveItems(itemsRef.current.map((item) => item === current ? next : item))) return;
-      if (user) enqueueCloud();
     }
     setEpisodeUndo(undefined);
-  }, [canManage, enqueueCloud, episodeUndo, saveItems, user]);
+  }, [episodeUndo, isReady, saveItems]);
 
   const removeAnime = useCallback(
     (animeId: number) => {
-      if (!canManage) return;
-      if (!saveItems(
+      if (!isReady) return;
+      saveItems(
         itemsRef.current.filter((item) => item.anime.id !== animeId)
-      )) return;
-      if (user) {
-        enqueueCloud();
-      }
+      );
     },
-    [canManage, enqueueCloud, saveItems, user]
+    [isReady, saveItems]
   );
 
   const importItems = useCallback(
@@ -364,8 +348,8 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       importedItems: TrackedAnime[],
       options: { replaceOnEqualUpdatedAt?: boolean; continueUndoToken?: number } = {}
     ) => {
-      const preview = previewLibraryImport(itemsRef.current, importedItems, options);
-      if (!canManage || preview.total > MAX_LIBRARY_ITEMS) {
+      const { preview, merged } = prepareLibraryImport(itemsRef.current, importedItems, options);
+      if (!isReady || preview.total > MAX_LIBRARY_ITEMS) {
         return { ...preview, applied: false };
       }
       const previousUndo = importUndoRef.current;
@@ -376,37 +360,29 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       }
       if (!preview.added && !preview.updated) return { ...preview, applied: false };
 
-      const merged = mergeTrackedAnime(itemsRef.current, importedItems, {
-        replaceOnEqualUpdatedAt: options.replaceOnEqualUpdatedAt
-      });
       const before = options.continueUndoToken ? previousUndo!.before : itemsRef.current;
       if (!saveItems(merged)) return { ...preview, applied: false };
       const token = options.continueUndoToken ?? ++importUndoToken.current;
       importUndoRef.current = { token, owner: activeUserIdRef.current, before, after: merged };
-      if (user) {
-        enqueueCloud();
-      }
-
-      return { ...preview, total: merged.length, applied: true, undoToken: token };
+      return { ...preview, applied: true, undoToken: token };
     },
-    [canManage, enqueueCloud, saveItems, user]
+    [isReady, saveItems]
   );
 
   const undoImport = useCallback((token: number) => {
     const undo = importUndoRef.current;
-    if (!canManage || !undo || undo.token !== token || undo.owner !== activeUserIdRef.current ||
+    if (!isReady || !undo || undo.token !== token || undo.owner !== activeUserIdRef.current ||
       undo.after !== itemsRef.current) return false;
     if (!saveItems(undo.before)) return false;
     importUndoRef.current = undefined;
-    if (user) enqueueCloud();
     return true;
-  }, [canManage, enqueueCloud, saveItems, user]);
+  }, [isReady, saveItems]);
 
   const visibleItems = isReady ? items : EMPTY_ITEMS;
   const value = useMemo<TrackerContextValue>(
     () => ({
       items: visibleItems,
-      canManage,
+      canManage: isReady,
       isReady,
       isLoadingUncachedLibrary,
       syncStatus: user ? syncStatus : "local",
@@ -418,7 +394,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       updateAnime,
       setEpisodeWatched,
       startRewatch,
-      episodeUndo: episodeUndo && episodeUndo.owner === user?.id && canManage &&
+      episodeUndo: episodeUndo && episodeUndo.owner === user?.id && isReady &&
         items.some((item) => item.anime.id === episodeUndo?.before.anime.id &&
           undoEpisodeUpdate(item, episodeUndo.before, episodeUndo.after))
         ? { token: episodeUndo.token, message: episodeUndo.message } : undefined,
@@ -430,7 +406,6 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     }),
     [
       addAnime,
-      canManage,
       importItems,
       undoImport,
       isReady,

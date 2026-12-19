@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { previewLibraryImport } from "./importPreview";
+import { prepareLibraryImport } from "./importPreview";
 import type { TrackedAnime } from "./types";
 
 const entry = (id: number, updatedAt: string) => ({
@@ -8,7 +8,7 @@ const entry = (id: number, updatedAt: string) => ({
 
 describe("library import preview", () => {
   it("reports new, newer, and unchanged entries before applying an import", () => {
-    const preview = previewLibraryImport(
+    const { preview } = prepareLibraryImport(
       [entry(1, "2026-10-01"), entry(2, "2026-10-03")],
       [entry(1, "2026-10-02"), entry(2, "2026-10-02"), entry(3, "2026-10-01")]
     );

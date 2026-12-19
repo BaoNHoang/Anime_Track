@@ -1,8 +1,8 @@
 import { Check, Plus } from "../../components/OwnedIcons";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
 import { useTracker } from "../../app/providers/useTracker";
-import type { TrackedAnime } from "../../domain/tracker/types";
+import { STATUS_LABELS, type TrackedAnime } from "../../domain/tracker/types";
 import { nextEpisodeNumber } from "../../domain/tracker/episodes";
 import { ImageWithFallback } from "../../components/ImageWithFallback";
 import { createWatchJournal } from "../../domain/tracker/watchJournal";
@@ -32,13 +32,10 @@ function relativeTime(value: string, now: number) {
 
 function activityText(item: TrackedAnime) {
   const title = item.anime.titleEnglish || item.anime.title;
-  if (item.status === "completed") return `Completed · ${title}`;
-  if (item.status === "plan_to_watch") return `Plan to watch · ${title}`;
-  if (item.status === "on_hold") return `On hold · ${title}`;
-  if (item.status === "dropped") return `Dropped · ${title}`;
-  return item.progress > 0
-    ? `Watching · ${title} · ${item.progress} episodes logged`
-    : `Watching · ${title}`;
+  const label = `${STATUS_LABELS[item.status]} · ${title}`;
+  return item.status === "watching" && item.progress > 0
+    ? `${label} · ${item.progress} episodes logged`
+    : label;
 }
 
 function ActivityItem({ item, now }: { item: TrackedAnime; now: number }) {
@@ -90,16 +87,9 @@ function ActivityItem({ item, now }: { item: TrackedAnime; now: number }) {
   );
 }
 
-export function RecentActivity({ items }: { items?: TrackedAnime[] }) {
-  const { items: trackedItems } = useTracker();
+export function RecentActivity({ items }: { items: TrackedAnime[] }) {
   const [now] = useState(() => Date.now());
-  const recent = useMemo(
-    () =>
-      (items ?? [...trackedItems]
-        .sort((left, right) => right.updatedAt.localeCompare(left.updatedAt)))
-        .slice(0, MAX_RECENT_ITEMS),
-    [items, trackedItems]
-  );
+  const recent = items.slice(0, MAX_RECENT_ITEMS);
 
   if (!recent.length) {
     return (
