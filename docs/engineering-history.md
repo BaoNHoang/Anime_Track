@@ -998,8 +998,6 @@ most portable parts.
 - Selects and persists light or dark mode.
 - Selects and persists the external watch-search provider for this browser.
 - Displays MCP endpoint configuration without treating it as authorization.
-- Explains the app-code and content-data update cadence and shows the most
-  recent service-worker check time.
 
 ## Development Workflow
 

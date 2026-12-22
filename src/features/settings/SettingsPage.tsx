@@ -4,7 +4,6 @@ import {
   Download,
   Info,
   Moon,
-  RefreshCw,
   SlidersHorizontal,
   Smartphone,
   Sun,
@@ -20,7 +19,6 @@ import { exportLibraryCsv, parseLibraryCsv } from "../../domain/tracker/csv";
 import { parseMyAnimeListXml } from "../../domain/tracker/xml";
 import { prepareLibraryImport } from "../../domain/tracker/importPreview";
 import type { TrackedAnime } from "../../domain/tracker/types";
-import { useAppUpdateStatus } from "../../hooks/useAppUpdateStatus";
 import { useCloudAuth } from "../../app/providers/useCloudAuth";
 import { useLocalProfile } from "../../hooks/useLocalProfile";
 import type { ScoreScale, ScoreStep } from "../../domain/tracker/score";
@@ -44,7 +42,6 @@ export function SettingsPage() {
   const scoreScale = user?.scoreScale ?? localProfile.scoreScale;
   const { canInstall, installed, install, isIos } = usePwaInstall();
   const { theme, setTheme, colorScheme, setColorScheme, animeTheme, holidaySeason, setAnimeTheme } = useTheme();
-  const { lastChecked, intervalMinutes } = useAppUpdateStatus();
   const importInput = useRef<HTMLInputElement>(null);
   const importAbort = useRef<AbortController | undefined>(undefined);
   const [pendingImport, setPendingImport] = useState<{
@@ -513,30 +510,6 @@ export function SettingsPage() {
                 {importMessage.text}
               </p>
             )}
-          </div>
-        </article>
-
-        <article className="settings-card">
-          <span className="settings-card__icon">
-            <RefreshCw size={22} />
-          </span>
-          <div className="settings-card__content">
-            <h2>Update schedule</h2>
-            <p>
-              Banime checks for a newly deployed app version at startup and
-              every {intervalMinutes} minutes while open. Airing and seasonal
-              anime refresh every 15 minutes. Most Popular refreshes every 6
-              hours, and news and trailers refresh every 2 hours.
-            </p>
-            <span className="status-pill">
-              Last app check:{" "}
-              {lastChecked
-                ? new Intl.DateTimeFormat(undefined, {
-                    dateStyle: "medium",
-                    timeStyle: "short"
-                  }).format(new Date(lastChecked))
-                : "waiting for service worker"}
-            </span>
           </div>
         </article>
       </section>
