@@ -4,7 +4,6 @@ import { Link, Outlet } from "react-router-dom";
 import { AmbientBackdrop } from "./AmbientBackdrop";
 import { Brand } from "./Brand";
 import { HeaderSearch } from "./HeaderSearch";
-import { HeaderShuffle } from "./HeaderShuffle";
 import { Navigation } from "./Navigation";
 import { useCloudAuth } from "../app/providers/useCloudAuth";
 import { AuthPromptProvider } from "../app/providers/AuthPromptProvider";
@@ -36,7 +35,6 @@ export function AppShell() {
             <Navigation variant="header" />
             <HeaderSearch />
             <div className="topbar__actions">
-              <HeaderShuffle />
               {initialized && user ? (
                 <UserMenu user={user} />
               ) : initialized && !configured ? (

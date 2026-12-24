@@ -43,9 +43,7 @@ test("news loads cached eight-title batches up to 24 sources without reshuffling
   const articleRequests = requests.filter((path) => path.endsWith("/news"));
   expect(articleRequests.map((path) => Number(path.match(/\/anime\/(\d+)/)?.[1])).sort((a, b) => a - b))
     .toEqual([1, 2, 3, 101, 102, 103, 201, 202]);
-  // The shared header independently loads its airing shuffle candidates.
-  const newsRequests = () => requests.filter((path) => !path.includes("filter=airing"));
-  expect(newsRequests()).toHaveLength(11);
+  expect(requests).toHaveLength(11);
   const earlierHeadlines = await page.locator(".news-lead h2, .news-card h3").allTextContents();
   await page.getByRole("button", { name: "Load more news", exact: true }).click();
   await expect(actions).toHaveCount(16, { timeout: 15_000 });
@@ -54,10 +52,10 @@ test("news loads cached eight-title batches up to 24 sources without reshuffling
   await page.getByRole("button", { name: "Load more news", exact: true }).click();
   await expect(actions).toHaveCount(24, { timeout: 15_000 });
   await expect(page.getByRole("button", { name: "Load more news", exact: true })).toHaveCount(0);
-  expect(newsRequests()).toHaveLength(27);
+  expect(requests).toHaveLength(27);
   await page.reload();
   await expect(actions).toHaveCount(8);
-  expect(newsRequests()).toHaveLength(27);
+  expect(requests).toHaveLength(27);
 });
 
 test("news shows multiple distinct stories as full cards without related-story expanders", async ({ page }) => {

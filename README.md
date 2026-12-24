@@ -103,8 +103,8 @@ rows through Supabase's Data API under the current RLS policy.
 - Anime details open in an overlay drawer without shifting the page behind it.
   The drawer shows catalog metadata, synopsis, official streaming availability,
   trailer availability, tracking controls, and favorites.
-- The header provides catalog search and a shuffle action that opens a random
-  currently airing title.
+- The header provides catalog search. **Surprise me** in Discover opens a
+  random currently airing title and loads candidates on demand.
 - News has five URL-addressable tabs for Headlines, MyAnimeList, Trailers,
   Anime releases, and Manga. See the [News guide](docs/news-sources.md) for
   keyboard controls and official sources. Only the active panel loads and

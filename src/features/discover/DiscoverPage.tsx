@@ -1,12 +1,14 @@
-import { ChevronLeft, ChevronRight, Search, X } from "../../components/OwnedIcons";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { ChevronLeft, ChevronRight, Search, Shuffle, X } from "../../components/OwnedIcons";
 import { useMemo, useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { AnimeCard } from "../../components/AnimeCard";
 import { ErrorState } from "../../components/ErrorState";
 import { LoadingState } from "../../components/LoadingState";
-import { useAnimeBrowse, useAnimeSearch } from "../../hooks/useAnimeQueries";
+import { topAnimeQueryOptions, useAnimeBrowse, useAnimeSearch } from "../../hooks/useAnimeQueries";
 import { useDebouncedValue } from "../../hooks/useDebouncedValue";
 import { useTracker } from "../../app/providers/useTracker";
+import { useAnimePanel } from "../../app/providers/useAnimePanel";
 import { LibraryTools } from "../library/LibraryTools";
 import type { AnimeBrowsePreset } from "../../services/tenrai/animeService";
 
@@ -30,6 +32,15 @@ const featuredFeeds = feeds.slice(0, 3);
 const moreFeeds = feeds.slice(3);
 
 export function DiscoverPage() {
+  const queryClient = useQueryClient();
+  const { openAnime } = useAnimePanel();
+  const surprise = useMutation({
+    mutationFn: () => queryClient.fetchQuery({
+      ...topAnimeQueryOptions("airing"),
+      networkMode: "always"
+    }),
+    networkMode: "always"
+  });
   const [searchParams, setSearchParams] = useSearchParams();
   const urlQuery = searchParams.get("q") ?? "";
   const [queryState, setQueryState] = useState(() => ({
@@ -148,6 +159,11 @@ export function DiscoverPage() {
   const moreFilterCount = [minimumScore !== "0", Boolean(year), Boolean(season), Boolean(studio), Boolean(maxEpisodes), hideTracked]
     .filter(Boolean).length;
   const selectedMoreFeed = moreFeeds.some((option) => option.value === feed) ? feed : "";
+  const surpriseMessage = surprise.isError
+    ? "Couldn’t load airing anime. Try again."
+    : surprise.isSuccess && !surprise.data.items.length
+      ? "No airing anime available for a pick."
+      : "";
 
   return (
     <div className="page-stack page-stack--catalog">
@@ -268,7 +284,7 @@ export function DiscoverPage() {
       </section>
 
       <section id="discover-results">
-        <div className="results-heading">
+        <div className="results-heading discover-results-heading">
           <div>
             <h2>
               {isSearching
@@ -276,14 +292,30 @@ export function DiscoverPage() {
                 : feeds.find((item) => item.value === feed)?.label}
             </h2>
           </div>
-          {result.data && (
-            <span className="result-count" aria-live="polite">
-              {`${filteredItems.length} shown on this page${
-                result.isFetching ? " · Updating…" : ""
-              }`}
-            </span>
-          )}
+          <div className="discover-results-heading__actions">
+            {result.data && (
+              <span className="result-count" aria-live="polite">
+                {`${filteredItems.length} shown on this page${
+                  result.isFetching ? " · Updating…" : ""
+                }`}
+              </span>
+            )}
+            <button
+              className="button button--ghost button--compact"
+              type="button"
+              title="Open a random airing anime"
+              disabled={surprise.isPending}
+              onClick={() => surprise.mutate(undefined, {
+                onSuccess: ({ items }) => {
+                  if (items.length) openAnime(items[Math.floor(Math.random() * items.length)]);
+                }
+              })}
+            >
+              <Shuffle size={15} /> {surprise.isPending ? "Picking…" : "Surprise me"}
+            </button>
+          </div>
         </div>
+        {surpriseMessage && <p className="schedule-empty" role="status">{surpriseMessage}</p>}
 
         {result.isPending && <LoadingState cards={8} label="Loading anime results" />}
         {result.isError && !result.data && <ErrorState onRetry={() => result.refetch()} />}
