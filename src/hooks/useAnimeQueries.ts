@@ -23,17 +23,24 @@ export function useCurrentSeason(enabled = true) {
   });
 }
 
+export function topAnimeQueryOptions(
+  filter: "airing" | "upcoming" | "bypopularity",
+  page = 1
+) {
+  return queryOptions({
+    queryKey: ["anime", "top", filter, page],
+    queryFn: ({ signal }) => getTopAnime(filter, page, signal),
+    staleTime: getTopAnimeCacheMs(filter),
+    gcTime: DISCOVERY_QUERY_GC_MS
+  });
+}
+
 export function useTopAnime(
   filter: "airing" | "upcoming" | "bypopularity",
   page = 1
 ) {
-  const cacheTime = getTopAnimeCacheMs(filter);
-
   return useQuery({
-    queryKey: ["anime", "top", filter, page],
-    queryFn: ({ signal }) => getTopAnime(filter, page, signal),
-    staleTime: cacheTime,
-    gcTime: DISCOVERY_QUERY_GC_MS,
+    ...topAnimeQueryOptions(filter, page),
     placeholderData: (previousData) => previousData
   });
 }
