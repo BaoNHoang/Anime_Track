@@ -11,6 +11,7 @@ import {
 } from "../../hooks/useAnimeQueries";
 import { ANIME_DECADES, type AnimeDecade } from "../../services/tenrai/animeService";
 import { sampleTopAnime } from "../../domain/anime/sampleTopAnime";
+import { AIRING_NEXT_LIMIT } from "../../domain/anime/nextAirings";
 import type { Anime, AnimePage } from "../../domain/anime/types";
 import { AiringSchedule } from "./AiringSchedule";
 import { useEffect, useMemo, useRef, useState } from "react";
@@ -148,7 +149,7 @@ export function DashboardPage() {
       <h1 className="visually-hidden">Home</h1>
       <aside className="home-airing-rail" aria-label="Airing next">
         <SectionHeader title="Airing next" />
-        {airing.isPending && season.isPending && <CompactListSkeleton items={5} variant="airing" label="Loading airing schedule" />}
+        {airing.isPending && season.isPending && <CompactListSkeleton items={AIRING_NEXT_LIMIT} variant="airing" label="Loading airing schedule" />}
         {airing.isError && season.isError && <ErrorState onRetry={() => { void airing.refetch(); void season.refetch(); }} />}
         {(airing.data || season.data) && <AiringSchedule items={airingCandidates} />}
       </aside>

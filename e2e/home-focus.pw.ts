@@ -9,6 +9,7 @@ function nextBroadcasts() {
     return {
       mal_id: 7788 + index, title: `Next broadcast test ${index + 1}`,
       status: "Currently Airing", type: "TV",
+      score: index === 0 ? 9.4 : 7 + index / 10,
       url: `https://myanimelist.net/anime/${7788 + index}`,
       images: { jpg: { image_url: "", large_image_url: "" } },
       broadcast: { day: broadcastDay, time: "12:00", timezone: "UTC" }
@@ -40,6 +41,7 @@ test("home fits upcoming broadcasts beside the shelves and opens decade feeds", 
   await page.route("**/v1/seasons/now?*", (route) => route.fulfill({ json: {
     data: airingData, pagination: { current_page: 1, has_next_page: false }
   } }));
+  await page.route("**/v1/anime/7788/full", (route) => route.fulfill({ json: { data: airingData[0] } }));
   await page.route("**/v1/top/anime?*", (route) => {
     const params = new URL(route.request().url()).searchParams;
     if (params.get("filter") !== "airing") return route.continue();
@@ -79,13 +81,18 @@ test("home fits upcoming broadcasts beside the shelves and opens decade feeds", 
   await expect(page.locator(".home-page").getByRole("link", { name: /^Browse/ })).toHaveCount(0);
   const airing = page.locator(".home-airing-rail");
   await expect(airing.getByRole("heading", { name: "Airing next" })).toBeVisible();
-  await expect(airing.getByRole("button", { name: /Next broadcast test/ }))
-    .toHaveCount(testInfo.project.name === "desktop-chromium" ? 8 : 10);
+  const airingCards = airing.locator(".airing-next-item");
+  await expect(airingCards.locator("strong")).toHaveText([1, 12, 11, 10, 9].map((number) => `Next broadcast test ${number}`));
+  await expect(airingCards.first()).toHaveCSS("min-height", "76px");
+  await expect(airingCards.first().locator(".airing-next-item__poster")).toHaveCSS("width", "50px");
+  await expect(airingCards.first()).toContainText("9.4");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   expect(detailModuleRequests).toBe(0);
-  await airing.getByRole("button", { name: /Next broadcast test 1/ }).first().click();
-  await expect(page.getByRole("dialog", { name: "Next broadcast test 1" })).toBeVisible();
+  await airingCards.first().click();
+  const drawer = page.getByRole("dialog", { name: "Next broadcast test 1" });
+  await expect(drawer).toBeVisible();
   expect(detailModuleRequests).toBe(1);
-  await page.getByRole("dialog").getByRole("button", { name: "Close", exact: true }).click();
+  await drawer.getByRole("button", { name: "Close", exact: true }).click({ timeout: 5000 });
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(airing).not.toContainText("Broadcast times are estimates");
   if (testInfo.project.name === "desktop-chromium") {
@@ -98,10 +105,10 @@ test("home fits upcoming broadcasts beside the shelves and opens decade feeds", 
     await expect.poll(async () => (await airing.boundingBox())?.y).toBeGreaterThan(header.y + header.height);
     await expect.poll(async () => (await airing.boundingBox())?.y).toBeLessThan(header.y + header.height + 24);
     await page.setViewportSize({ width: 1280, height: 1000 });
-    await expect(airing.getByRole("button", { name: /Next broadcast test/ })).toHaveCount(12);
+    await expect(airingCards).toHaveCount(5);
     await page.setViewportSize({ width: 1024, height: 768 });
     await expect(airing).toHaveCSS("position", "sticky");
-    await expect(airing.getByRole("button", { name: /Next broadcast test/ })).toHaveCount(8);
+    await expect(airingCards).toHaveCount(5);
   } else {
     await expect(airing).toHaveCSS("position", "static");
   }
