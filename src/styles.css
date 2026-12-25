@@ -40,7 +40,8 @@
   --compact-control-height: 30px;
   --icon-control-size: 32px;
   --topbar-height: 56px;
-  --airing-row-height: 66px;
+  --airing-row-height: 76px;
+  --airing-poster-width: 50px;
   --airing-row-gap: 6px;
   --airing-rail-top: calc(var(--topbar-height) + 18px);
 }
@@ -1504,7 +1505,7 @@ p {
 
 .home-page {
   display: grid;
-  grid-template-columns: minmax(200px, 224px) minmax(0, 1fr);
+  grid-template-columns: minmax(200px, 236px) minmax(0, 1fr);
   align-items: start;
   gap: 20px;
 }
@@ -2510,7 +2511,7 @@ p {
 .airing-next-item,
 .compact-skeleton--airing .compact-skeleton__item {
   display: grid;
-  grid-template-columns: 44px minmax(0, 1fr);
+  grid-template-columns: var(--airing-poster-width) minmax(0, 1fr);
   min-width: 0;
   min-height: var(--airing-row-height);
   gap: 8px;
@@ -2532,7 +2533,7 @@ p {
 .airing-next-item__poster,
 .compact-skeleton--airing .compact-skeleton__image {
   display: block;
-  width: 44px;
+  width: var(--airing-poster-width);
   height: auto;
   min-height: 0;
   align-self: stretch;
@@ -2555,16 +2556,32 @@ p {
 
 .airing-next-item__copy strong {
   overflow: hidden;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.3;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.airing-next-item__copy span {
+.airing-next-item__meta {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 2px 8px;
   color: var(--accent);
   font-size: 11px;
   font-weight: 750;
+}
+
+.airing-next-item__score {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  color: var(--muted);
+}
+
+.airing-next-item__score svg {
+  color: var(--warning);
 }
 
 .airing-next-item__copy time {
