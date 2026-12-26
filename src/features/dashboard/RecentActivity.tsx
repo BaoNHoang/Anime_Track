@@ -1,10 +1,8 @@
-import { Check, Plus } from "../../components/OwnedIcons";
 import { useState } from "react";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
-import { useTracker } from "../../app/providers/useTracker";
 import { STATUS_LABELS, type TrackedAnime } from "../../domain/tracker/types";
-import { nextEpisodeNumber } from "../../domain/tracker/episodes";
 import { ImageWithFallback } from "../../components/ImageWithFallback";
+import { LogNextEpisodeButton } from "../../components/LogNextEpisodeButton";
 import { createWatchJournal } from "../../domain/tracker/watchJournal";
 
 const MAX_RECENT_ITEMS = 8;
@@ -40,10 +38,6 @@ function activityText(item: TrackedAnime) {
 
 function ActivityItem({ item, now }: { item: TrackedAnime; now: number }) {
   const { openAnime } = useAnimePanel();
-  const { setEpisodeWatched } = useTracker();
-  const total = item.anime.episodes;
-  const isComplete = Boolean(total && item.progress >= total);
-  const nextEpisode = nextEpisodeNumber(item);
   const latestWatch = createWatchJournal([item])[0];
 
   return (
@@ -64,25 +58,7 @@ function ActivityItem({ item, now }: { item: TrackedAnime; now: number }) {
         )}
         <time dateTime={item.updatedAt}>{relativeTime(item.updatedAt, now)}</time>
       </button>
-      {item.status === "watching" && (
-        <button
-          className="activity-item__update"
-          type="button"
-          aria-label={isComplete ? "Completed" : `Mark episode ${nextEpisode} watched`}
-          title={isComplete ? "Completed" : "Add one episode"}
-          disabled={isComplete}
-          onClick={() =>
-            setEpisodeWatched(
-              item.anime.id,
-              nextEpisode ?? item.progress + 1,
-              true,
-              new Date().toISOString().slice(0, 10)
-            )
-          }
-        >
-          {isComplete ? <Check size={16} /> : <Plus size={16} />}
-        </button>
-      )}
+      <LogNextEpisodeButton item={item} className="activity-item__update" iconOnly />
     </article>
   );
 }

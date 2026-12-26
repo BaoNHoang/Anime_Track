@@ -70,7 +70,7 @@ test("Watch Calendar uses catalog status and times for the weekly schedule", asy
   await expect.poll(() => [...requested].sort()).toEqual([701, 702, 703]);
 });
 
-test("Library and Watch Calendar log the first unchecked episode and support Undo", async ({ page }) => {
+test("Quick logs share the first unchecked episode and Undo across Library, Calendar, and Profile", async ({ page }) => {
   const series = tracked(711, "Series with a gap", "Finished Airing");
   await seedLibrary(page, [
     { ...series, anime: { ...series.anime, episodes: 3 }, progress: 2, episodeHistory: [{ episode: 1 }, { episode: 3 }] },
@@ -100,4 +100,11 @@ test("Library and Watch Calendar log the first unchecked episode and support Und
   await expect(calendarButton).toHaveCount(0);
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(calendarButton).toBeVisible();
+
+  await page.getByRole("navigation", { name: "Main navigation" }).getByRole("link", { name: "Profile" }).click();
+  const profileButton = page.locator(".dashboard-activity").getByRole("button", nextEpisode);
+  await profileButton.click();
+  await expect(profileButton).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(profileButton).toBeVisible();
 });

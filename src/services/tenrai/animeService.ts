@@ -24,7 +24,6 @@ export type AnimeBrowsePreset =
   | "family"
   | "movies"
   | "favorites"
-  | "past"
   | "1990s"
   | "2000s"
   | "2010s"
@@ -44,12 +43,6 @@ const BROWSE_PRESETS: Record<AnimeBrowsePreset, Record<string, string>> = {
   family: { rating: "g,pg", order_by: "popularity", sort: "asc" },
   movies: { type: "movie", order_by: "score", sort: "desc" },
   favorites: { order_by: "favorites", sort: "desc" },
-  past: {
-    start_date: "1970-01-01",
-    end_date: "1999-12-31",
-    order_by: "score",
-    sort: "desc"
-  },
   "1990s": {
     start_date: "1990-01-01",
     end_date: "1999-12-31",
