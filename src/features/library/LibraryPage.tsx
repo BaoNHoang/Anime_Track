@@ -5,8 +5,8 @@ import {
   Search,
   X
 } from "../../components/OwnedIcons";
-import { useCallback, useDeferredValue, useMemo, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useCallback, useDeferredValue, useEffect, useMemo, useState } from "react";
+import { Link, useNavigationType, useSearchParams } from "react-router-dom";
 import { LibraryTools } from "./LibraryTools";
 import {
   STATUS_LABELS,
@@ -21,25 +21,45 @@ import { ErrorState } from "../../components/ErrorState";
 import { LibrarySyncControl } from "./LibrarySyncControl";
 import { useLocalProfile } from "../../hooks/useLocalProfile";
 import { displayUserScore } from "../../domain/tracker/score";
+import {
+  DEFAULT_LIBRARY_VIEW,
+  LIBRARY_MINIMUM_SCORES,
+  LIBRARY_SORT_OPTIONS,
+  libraryStatusFilter,
+  libraryViewRepository,
+  type LibraryView
+} from "./libraryView";
 
-type Filter = "all" | TrackingStatus;
-type Sort = "updated" | "title" | "score" | "progress" | "added";
 const TARGET_PAGE_SIZE = 60;
 
 export function LibraryPage() {
   const { isReady, items, syncError, syncStatus } = useTracker();
   const { user } = useCloudAuth();
+  const ownerId = user?.id;
   const { profile: localProfile } = useLocalProfile();
   const scoreScale = user?.scoreScale ?? localProfile.scoreScale;
   const [searchParams, setSearchParams] = useSearchParams();
+  const navigationType = useNavigationType();
   const statusParam = searchParams.get("status");
-  const filter: Filter = TRACKING_STATUSES.find((status) => status === statusParam) ?? "all";
-  const [query, setQuery] = useState("");
-  const [type, setType] = useState("all");
-  const [genre, setGenre] = useState("all");
-  const [minimumScore, setMinimumScore] = useState("0");
-  const [sort, setSort] = useState<Sort>("updated");
-  const [pageState, setPageState] = useState({ filter, start: 0 });
+  const linkedFilter = libraryStatusFilter(statusParam);
+  const [view, setView] = useState(() => {
+    const saved = libraryViewRepository.get(ownerId);
+    // Explicit links open their own filter. Back can restore a matching view.
+    if (statusParam === null || (navigationType === "POP" && saved.filter === linkedFilter)) return saved;
+    return { ...DEFAULT_LIBRARY_VIEW, filter: linkedFilter };
+  });
+  const [previousStatusParam, setPreviousStatusParam] = useState(statusParam);
+  if (statusParam !== previousStatusParam) {
+    setPreviousStatusParam(statusParam);
+    if ((statusParam !== null || navigationType === "POP") && linkedFilter !== view.filter) {
+      setView({ ...view, filter: linkedFilter, start: 0 });
+    }
+  }
+  useEffect(() => {
+    libraryViewRepository.save(ownerId, view);
+  }, [ownerId, view]);
+
+  const { filter, query, minimumScore, sort } = view;
   const [columnCount, setColumnCount] = useState(1);
   const measureGrid = useCallback((grid: HTMLElement | null) => {
     if (!grid) return;
@@ -50,17 +70,17 @@ export function LibraryPage() {
     observer.observe(grid);
     return () => observer.disconnect();
   }, []);
-  const resetPage = () => setPageState({ filter, start: 0 });
   const [frozenRecentOrder, setFrozenRecentOrder] = useState<number[]>();
   const deferredQuery = useDeferredValue(query);
-  const setFilter = (next: Filter) => {
-    setSearchParams((current) => {
-      const updated = new URLSearchParams(current);
-      if (next === "all") updated.delete("status");
-      else updated.set("status", next);
-      return updated;
-    });
-    setPageState({ filter: next, start: 0 });
+  const updateView = (updates: Partial<LibraryView>) => {
+    setView((current) => ({ ...current, start: 0, ...updates }));
+    if (updates.filter === undefined) return;
+    const status = updates.filter === "all" ? null : updates.filter;
+    if (status === statusParam) return;
+    const updated = new URLSearchParams(searchParams);
+    if (status === null) updated.delete("status");
+    else updated.set("status", status);
+    setSearchParams(updated);
   };
   const frozenRecentPositions = useMemo(
     () =>
@@ -96,6 +116,8 @@ export function LibraryPage() {
       [...new Set(items.flatMap((item) => item.anime.genres))].sort(),
     [items]
   );
+  const type = types.includes(view.type) ? view.type : "all";
+  const genre = genres.includes(view.genre) ? view.genre : "all";
   const statusCounts = useMemo(() => {
     const counts: Record<TrackingStatus, number> = {
       watching: 0,
@@ -121,7 +143,7 @@ export function LibraryPage() {
         const matchesGenre =
           genre === "all" || item.anime.genres.includes(genre);
         const matchesScore =
-          (item.userScore ?? 0) >= Number(minimumScore);
+          (item.userScore ?? 0) >= minimumScore;
         return (
           matchesStatus &&
           matchesQuery &&
@@ -169,28 +191,22 @@ export function LibraryPage() {
     filter !== "all" ||
     type !== "all" ||
     genre !== "all" ||
-    minimumScore !== "0" ||
+    minimumScore !== 0 ||
     sort !== "updated";
   const clearFilters = () => {
-    setQuery("");
-    setFilter("all");
-    setType("all");
-    setGenre("all");
-    setMinimumScore("0");
-    setSort("updated");
+    updateView(DEFAULT_LIBRARY_VIEW);
     setFrozenRecentOrder(undefined);
   };
   const pageSize = Math.ceil(TARGET_PAGE_SIZE / columnCount) * columnCount;
   const totalPages = Math.max(1, Math.ceil(filteredItems.length / pageSize));
-  const savedStart = pageState.filter === filter ? pageState.start : 0;
-  const activePage = Math.min(Math.floor(savedStart / pageSize) + 1, totalPages);
+  const activePage = Math.min(Math.floor(view.start / pageSize) + 1, totalPages);
   const visibleItems = filteredItems.slice(
     (activePage - 1) * pageSize,
     activePage * pageSize
   );
   const changePage = (nextPage: number) => {
     const boundedPage = Math.min(Math.max(1, nextPage), totalPages);
-    setPageState({ filter, start: (boundedPage - 1) * pageSize });
+    updateView({ start: (boundedPage - 1) * pageSize });
     window.requestAnimationFrame(() => {
       document.getElementById("library-results")?.scrollIntoView({
         behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches
@@ -227,19 +243,13 @@ export function LibraryPage() {
             <Search size={18} />
             <input
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value);
-                resetPage();
-              }}
+              onChange={(event) => updateView({ query: event.target.value })}
               placeholder="Search titles, studios, genres, or notes"
               aria-label="Search library"
             />
             {query && (
               <button
-                onClick={() => {
-                  setQuery("");
-                  resetPage();
-                }}
+                onClick={() => updateView({ query: "" })}
                 aria-label="Clear library search"
               >
                 <X size={18} />
@@ -250,7 +260,7 @@ export function LibraryPage() {
           <div className="filter-chips filter-chips--library">
             <button
               className={filter === "all" ? "is-active" : ""}
-              onClick={() => setFilter("all")}
+              onClick={() => updateView({ filter: "all" })}
             >
               All <span>{items.length}</span>
             </button>
@@ -258,7 +268,7 @@ export function LibraryPage() {
               <button
                 key={status}
                 className={filter === status ? "is-active" : ""}
-                onClick={() => setFilter(status)}
+                onClick={() => updateView({ filter: status })}
               >
                 {STATUS_LABELS[status]}
                 <span>{statusCounts[status]}</span>
@@ -272,10 +282,7 @@ export function LibraryPage() {
             <span>Type</span>
             <select
               value={type}
-              onChange={(event) => {
-                setType(event.target.value);
-                resetPage();
-              }}
+              onChange={(event) => updateView({ type: event.target.value })}
             >
               <option value="all">All types</option>
               {types.map((item) => (
@@ -287,10 +294,7 @@ export function LibraryPage() {
             <span>Genre</span>
             <select
               value={genre}
-              onChange={(event) => {
-                setGenre(event.target.value);
-                resetPage();
-              }}
+              onChange={(event) => updateView({ genre: event.target.value })}
             >
               <option value="all">All genres</option>
               {genres.map((item) => (
@@ -302,13 +306,10 @@ export function LibraryPage() {
             <span>Your score</span>
             <select
               value={minimumScore}
-              onChange={(event) => {
-                setMinimumScore(event.target.value);
-                resetPage();
-              }}
+              onChange={(event) => updateView({ minimumScore: Number(event.target.value) })}
             >
               <option value="0">Any score</option>
-              {[6, 7, 8, 9].map((score) => (
+              {LIBRARY_MINIMUM_SCORES.map((score) => (
                 <option value={score} key={score}>{displayUserScore(score, scoreScale)}+</option>
               ))}
             </select>
@@ -318,16 +319,13 @@ export function LibraryPage() {
             <select
               value={sort}
               onChange={(event) => {
-                setSort(event.target.value as Sort);
                 setFrozenRecentOrder(undefined);
-                resetPage();
+                updateView({ sort: event.target.value as LibraryView["sort"] });
               }}
             >
-              <option value="updated">Recently updated</option>
-              <option value="added">Recently added</option>
-              <option value="title">Title A-Z</option>
-              <option value="score">Highest score</option>
-              <option value="progress">Most progress</option>
+              {LIBRARY_SORT_OPTIONS.map(({ value, label }) => (
+                <option key={value} value={value}>{label}</option>
+              ))}
             </select>
           </label>
           {hasFilters && (

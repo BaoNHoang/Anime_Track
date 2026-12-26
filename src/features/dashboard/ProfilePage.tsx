@@ -77,7 +77,7 @@ function ProfileOverview() {
     {
       label: "Total anime",
       value: stats.total,
-      to: "/library"
+      to: "/library?status=all"
     },
     {
       label: "Watching",
