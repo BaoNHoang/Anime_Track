@@ -97,14 +97,16 @@ test("profile counts open matching library filters", async ({ page }) => {
     expect(syncBox!.x).toBeGreaterThanOrEqual(linksBox!.x + linksBox!.width);
   }
   const libraryGrid = page.locator(".library-grid");
-  await expect(libraryGrid.getByRole("button", { name: /Already completed/ })).toBeVisible();
-  await expect(libraryGrid.getByRole("button", { name: /Currently watching/ })).toHaveCount(0);
+  const completedCard = libraryGrid.getByRole("button", { name: "Open and edit Already completed", exact: true });
+  const watchingCard = libraryGrid.getByRole("button", { name: "Open and edit Currently watching", exact: true });
+  await expect(completedCard).toBeVisible();
+  await expect(watchingCard).toHaveCount(0);
 
   await page.goBack();
   await summary.getByRole("link", { name: "1 Watching" }).click();
   await expect(page).toHaveURL(/\/library\?status=watching$/);
-  await expect(libraryGrid.getByRole("button", { name: /Currently watching/ })).toBeVisible();
-  await expect(libraryGrid.getByRole("button", { name: /Already completed/ })).toHaveCount(0);
+  await expect(watchingCard).toBeVisible();
+  await expect(completedCard).toHaveCount(0);
 });
 
 test("profile shows only new episodes for current-season shows being watched", async ({ page }) => {

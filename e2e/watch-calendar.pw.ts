@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test, type Page } from "@playwright/test";
 import type { TrackedAnime } from "../src/domain/tracker/types";
 
 test.use({ timezoneId: "UTC" });
@@ -16,13 +16,7 @@ function tracked(id: number, title: string, catalogStatus: string): TrackedAnime
   };
 }
 
-test("Watch Calendar uses catalog status and times for the weekly schedule", async ({ page }) => {
-  const items = [
-    tracked(701, "Recently finished series", "Currently Airing"),
-    tracked(702, "Current series", "Currently Airing"),
-    tracked(703, "Upcoming series", "Not yet aired"),
-    tracked(704, "Already finished series", "Finished Airing")
-  ];
+async function seedLibrary(page: Page, items: TrackedAnime[]) {
   await page.clock.setFixedTime(new Date("2026-12-14T12:00:00Z"));
   await page.addInitScript((library) => {
     localStorage.setItem("banime:library:v1", JSON.stringify(library));
@@ -36,7 +30,16 @@ test("Watch Calendar uses catalog status and times for the weekly schedule", asy
   await page.route("**/api/notifications", (route) => route.fulfill({ json: {
     lastCheckedAt: "2026-12-14T12:00:00Z", notifications: [], seenSeasonIds: []
   } }));
+}
 
+test("Watch Calendar uses catalog status and times for the weekly schedule", async ({ page }) => {
+  const items = [
+    tracked(701, "Recently finished series", "Currently Airing"),
+    tracked(702, "Current series", "Currently Airing"),
+    tracked(703, "Upcoming series", "Not yet aired"),
+    tracked(704, "Already finished series", "Finished Airing")
+  ];
+  await seedLibrary(page, items);
   const requested: number[] = [];
   await page.route("https://api.tenrai.org/v1/**", (route) => route.fulfill({ json: {
     data: [], pagination: { current_page: 1, has_next_page: false }
@@ -65,4 +68,36 @@ test("Watch Calendar uses catalog status and times for the weekly schedule", asy
   await expect(week.getByText("Scheduled broadcast", { exact: true })).toHaveCount(0);
   await expect(recap.getByRole("button", { name: "Recently finished series", exact: true })).toBeVisible();
   await expect.poll(() => [...requested].sort()).toEqual([701, 702, 703]);
+});
+
+test("Library and Watch Calendar log the first unchecked episode and support Undo", async ({ page }) => {
+  const series = tracked(711, "Series with a gap", "Finished Airing");
+  await seedLibrary(page, [
+    { ...series, anime: { ...series.anime, episodes: 3 }, progress: 2, episodeHistory: [{ episode: 1 }, { episode: 3 }] },
+    { ...tracked(712, "Completed title", "Finished Airing"), status: "completed" }
+  ]);
+  await page.route("**/api/library", (route) => route.fulfill({
+    json: { saved: route.request().postDataJSON().items.length }
+  }));
+  await page.goto("/library", { waitUntil: "domcontentloaded" });
+
+  const libraryGrid = page.locator(".library-grid");
+  const nextEpisode = { name: "Log next episode 2 for Series with a gap", exact: true };
+  const libraryButton = libraryGrid.getByRole("button", nextEpisode);
+  await expect(libraryGrid.getByRole("button", { name: /^Log next episode/ })).toHaveCount(1);
+  await libraryButton.click();
+  await expect(libraryButton).toHaveCount(0);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /Episode 2 watched/ })).toBeVisible();
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(libraryButton).toBeVisible();
+
+  await page.getByRole("link", { name: "Watch calendar", exact: true }).click();
+  await page.getByRole("button", { name: "Pick something for tonight" }).click();
+  await expect(page.getByText("Continue with episode 2.", { exact: true })).toBeVisible();
+  const calendarButton = page.getByRole("region", { name: "Continue watching" }).getByRole("button", nextEpisode);
+  await calendarButton.click();
+  await expect(calendarButton).toHaveCount(0);
+  await page.getByRole("button", { name: "Undo", exact: true }).click();
+  await expect(calendarButton).toBeVisible();
 });

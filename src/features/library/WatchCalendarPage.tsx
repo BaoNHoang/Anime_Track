@@ -3,6 +3,7 @@ import { useState } from "react";
 import { useTracker } from "../../app/providers/useTracker";
 import { useAnimePanel } from "../../app/providers/useAnimePanel";
 import { isWatchCalendarCandidate, watchCalendar } from "../../domain/anime/calendar";
+import { nextEpisodeNumber } from "../../domain/tracker/episodes";
 import type { TrackedAnime } from "../../domain/tracker/types";
 import { animeDetailsQueryOptions } from "../../hooks/useAnimeQueries";
 import {
@@ -14,6 +15,7 @@ import {
 } from "../../components/OwnedIcons";
 import { LibraryTools } from "./LibraryTools";
 import { ImageWithFallback } from "../../components/ImageWithFallback";
+import { LogNextEpisodeButton } from "../../components/LogNextEpisodeButton";
 
 const dayHeading = new Intl.DateTimeFormat(undefined, {
   weekday: "short",
@@ -29,7 +31,7 @@ function animeTitle(item: TrackedAnime) {
 }
 
 export function WatchCalendarPage() {
-  const { items, isReady, setEpisodeWatched } = useTracker();
+  const { items, isReady } = useTracker();
   const { openAnime } = useAnimePanel();
   const [offset, setOffset] = useState(0);
   const [pickedAnimeId, setPickedAnimeId] = useState<number>();
@@ -70,6 +72,7 @@ export function WatchCalendarPage() {
   );
   const active = watchable.filter((item) => item.status === "watching");
   const pick = watchable.find((item) => item.anime.id === pickedAnimeId);
+  const pickedEpisode = pick?.status === "watching" ? nextEpisodeNumber(pick) : undefined;
 
   function pickForTonight() {
     setPickedAnimeId(watchable[Math.floor(Math.random() * watchable.length)]?.anime.id);
@@ -87,9 +90,11 @@ export function WatchCalendarPage() {
             <span>Tonight&apos;s pick</span>
             <h2>{animeTitle(pick)}</h2>
             <p>
-              {pick.status === "watching"
-                ? `Continue with episode ${pick.progress + 1}.`
-                : "A title from your plan-to-watch list."}
+              {pick.status === "plan_to_watch"
+                ? "A title from your plan-to-watch list."
+                : pickedEpisode === undefined
+                  ? "No next episode to log."
+                  : `Continue with episode ${pickedEpisode}.`}
             </p>
           </div>
           <button className="button" onClick={() => openAnime(pick.anime)}>
@@ -165,25 +170,16 @@ export function WatchCalendarPage() {
             <p>Log an episode without leaving your plan.</p>
           </div>
           <div>
-            {active.slice(0, 4).map((item) => {
-              const complete = Boolean(item.anime.episodes && item.progress >= item.anime.episodes);
-              return (
-                <article key={item.anime.id}>
-                  <ImageWithFallback src={item.anime.imageUrl} fallbackSrc={item.anime.largeImageUrl} loading="lazy" fallback={<span className="small-image-fallback" aria-hidden="true" />} />
-                  <div>
-                    <button onClick={() => openAnime(item.anime)}>{animeTitle(item)}</button>
-                    <span>{item.progress} / {item.anime.episodes ?? "?"} episodes</span>
-                  </div>
-                  <button
-                    className="button button--compact"
-                    disabled={complete}
-                    onClick={() => setEpisodeWatched(item.anime.id, item.progress + 1, true)}
-                  >
-                    <PlayCircle size={15} /> {complete ? "Complete" : `Log ep. ${item.progress + 1}`}
-                  </button>
-                </article>
-              );
-            })}
+            {active.slice(0, 4).map((item) => (
+              <article key={item.anime.id}>
+                <ImageWithFallback src={item.anime.imageUrl} fallbackSrc={item.anime.largeImageUrl} loading="lazy" fallback={<span className="small-image-fallback" aria-hidden="true" />} />
+                <div>
+                  <button onClick={() => openAnime(item.anime)}>{animeTitle(item)}</button>
+                  <span>{item.progress} / {item.anime.episodes ?? "?"} episodes</span>
+                </div>
+                <LogNextEpisodeButton item={item} className="button button--compact" />
+              </article>
+            ))}
           </div>
         </section>
       )}

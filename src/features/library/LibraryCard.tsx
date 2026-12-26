@@ -4,6 +4,7 @@ import {
   type TrackedAnime
 } from "../../domain/tracker/types";
 import { ImageWithFallback } from "../../components/ImageWithFallback";
+import { LogNextEpisodeButton } from "../../components/LogNextEpisodeButton";
 import { displayUserScore, type ScoreScale } from "../../domain/tracker/score";
 
 export function LibraryCard({
@@ -45,6 +46,13 @@ export function LibraryCard({
           </span>
         </span>
       </button>
+      {item.status === "watching" && (
+        <LogNextEpisodeButton
+          item={item}
+          className="button button--ghost button--compact library-card__log"
+          onLog={onEditStart}
+        />
+      )}
     </article>
   );
 }
