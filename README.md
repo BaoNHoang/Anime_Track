@@ -133,9 +133,10 @@ rows through Supabase's Data API under the current RLS policy.
 - The library can be searched across titles, studios, genres, and notes. It can
   be filtered by tracking status, anime type, genre, and minimum personal score,
   then sorted by recent update, recent addition, title, score, or progress.
-- Large libraries are displayed 60 titles at a time. Changing a rating does not
-  immediately reorder the visible Recently updated list and move the title away
-  while the user is editing it.
+- Large libraries are split into pages sized to fill the grid. Returning to the
+  Library in the same browser tab restores its filters, search, sort, and page
+  for that account. Profile counts open their matching filters. Changing a
+  rating keeps the Recently updated list in place while the user is editing it.
 - Detail pages link only to catalog-supplied official streaming providers.
   Banime does not host, stream, or embed episodes.
 
