@@ -23,13 +23,15 @@ export function watchedEpisodeNumbers(
 export function nextEpisodeNumber(
   item: Pick<TrackedAnime, "progress" | "episodeHistory" | "anime">
 ) {
+  const maximum = item.anime.episodes ?? MAX_EPISODE_HISTORY;
+  if ((item.episodeHistory?.length ?? item.progress) >= MAX_EPISODE_HISTORY) return undefined;
   if (!item.episodeHistory) {
     const next = item.progress + 1;
-    return item.anime.episodes && next > item.anime.episodes ? undefined : next;
+    return next <= maximum ? next : undefined;
   }
   const watched = watchedEpisodeNumbers(item);
-  const maximum = item.anime.episodes ?? Math.max(item.progress + 1, 1);
-  for (let episode = 1; episode <= maximum; episode += 1) {
+  const lastCandidate = Math.min(maximum, watched.size + 1);
+  for (let episode = 1; episode <= lastCandidate; episode += 1) {
     if (!watched.has(episode)) return episode;
   }
   return undefined;

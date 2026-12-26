@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TrackedAnime } from "./types";
 import {
+  MAX_EPISODE_HISTORY,
   nextEpisodeNumber,
   updateEpisodeHistory,
   watchedEpisodeNumbers
@@ -58,5 +59,10 @@ describe("episode tracking", () => {
   it("completes a title when every known episode is checked", () => {
     const item = tracked({ anime: { ...tracked().anime, episodes: 4 } });
     expect(updateEpisodeHistory(item, 4, true).status).toBe("completed");
+  });
+
+  it("offers no next episode when the history limit has been reached", () => {
+    const anime = { ...tracked().anime, episodes: undefined };
+    expect(nextEpisodeNumber(tracked({ anime, progress: MAX_EPISODE_HISTORY }))).toBeUndefined();
   });
 });

@@ -130,6 +130,8 @@ rows through Supabase's Data API under the current RLS policy.
   the library.
 - Marking a title Completed automatically fills its known episode count.
   Progress and scores are validated and cannot exceed their allowed ranges.
+- Watching cards in Library and Watch Calendar can log the first unwatched
+  episode and record its watch date. The Undo toast can reverse the log.
 - The library can be searched across titles, studios, genres, and notes. It can
   be filtered by tracking status, anime type, genre, and minimum personal score,
   then sorted by recent update, recent addition, title, score, or progress.

@@ -77,7 +77,7 @@ test("Library restores the working view while Profile links open their own filte
   const genre = page.getByRole("combobox", { name: "Genre", exact: true });
   const score = page.getByRole("combobox", { name: "Your score", exact: true });
   const pagination = page.getByRole("navigation", { name: "Library pages" });
-  const firstCard = page.locator(".library-grid").getByRole("button").first();
+  const firstCard = page.locator(".library-grid").getByRole("button", { name: /^Open and edit/ }).first();
   await page.getByRole("button", { name: /^Watching 66$/ }).click();
   await search.fill("watch notes");
   await type.selectOption("TV");
