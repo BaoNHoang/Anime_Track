@@ -1466,7 +1466,6 @@ p {
   width: 100%;
 }
 
-.icon-button,
 .quick-add,
 .danger-button {
   display: inline-grid;
@@ -1485,7 +1484,6 @@ p {
     background 160ms ease;
 }
 
-.icon-button:hover:not(:disabled),
 .quick-add:hover:not(:disabled) {
   color: var(--ink);
   border-color: var(--border-strong);
@@ -2040,7 +2038,7 @@ p {
   background: var(--canvas);
 }
 
-.activity-item__update:hover:not(:disabled) {
+.activity-item__update:hover {
   color: #ffffff;
   border-color: var(--accent);
   background: var(--accent);
