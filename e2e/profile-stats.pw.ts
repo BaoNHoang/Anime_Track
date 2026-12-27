@@ -71,31 +71,15 @@ test("profile counts open matching library filters", async ({ page }) => {
   await expect(page.locator(".activity-item__copy strong").first()).toHaveCSS("font-size", "13px");
   await expect(page.locator(".profile-favorites__items strong").first()).toHaveCSS("font-size", "12px");
   await expect(page.locator(".profile-favorites__groups h3")).toHaveText(["Anime"]);
-  const profileSyncButton = page.getByRole("button", { name: "Sync now" });
-  const profileSyncBox = await profileSyncButton.count()
-    ? await profileSyncButton.boundingBox()
-    : null;
+  await expect(page.getByRole("link", { name: "Edit profile", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toHaveCount(0);
 
   await summary.getByRole("link", { name: "1 Completed" }).click();
   await expect(page).toHaveURL(/\/library\?status=completed$/);
-  const toolbar = page.locator(".library-toolbar");
-  const libraryLinks = toolbar.getByRole("navigation", { name: "Library tools" });
-  const syncButton = toolbar.getByRole("button", { name: "Sync now" });
+  const libraryLinks = page.getByRole("navigation", { name: "Library tools" });
   await expect(libraryLinks).toBeVisible();
   await expect(libraryLinks.getByRole("link")).toHaveText(["Library", "Watch calendar"]);
-  await expect(toolbar).toHaveCSS("display", "grid");
-  // Local-only mode has no cloud Sync button; check alignment when account sync is enabled.
-  if (await syncButton.count()) {
-    await expect(syncButton).toBeVisible();
-    const linksBox = await libraryLinks.boundingBox();
-    const libraryButton = await libraryLinks.getByRole("link", { name: "Library" }).boundingBox();
-    const syncBox = await syncButton.boundingBox();
-    expect(syncBox!.height).toBe(profileSyncBox?.height);
-    expect(syncBox!.height).toBe(libraryButton!.height);
-    expect(syncBox!.y).toBeGreaterThanOrEqual(linksBox!.y - 1);
-    expect(syncBox!.y).toBeLessThan(linksBox!.y + linksBox!.height);
-    expect(syncBox!.x).toBeGreaterThanOrEqual(linksBox!.x + linksBox!.width);
-  }
+  await expect(page.getByRole("button", { name: "Sync now", exact: true })).toHaveCount(0);
   const libraryGrid = page.locator(".library-grid");
   const completedCard = libraryGrid.getByRole("button", { name: "Open and edit Already completed", exact: true });
   const watchingCard = libraryGrid.getByRole("button", { name: "Open and edit Currently watching", exact: true });

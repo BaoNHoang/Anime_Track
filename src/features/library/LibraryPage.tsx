@@ -18,7 +18,6 @@ import { useCloudAuth } from "../../app/providers/useCloudAuth";
 import { LibraryCard } from "./LibraryCard";
 import { RouteSkeleton } from "../../components/LoadingState";
 import { ErrorState } from "../../components/ErrorState";
-import { LibrarySyncControl } from "./LibrarySyncControl";
 import { useLocalProfile } from "../../hooks/useLocalProfile";
 import { displayUserScore } from "../../domain/tracker/score";
 import {
@@ -33,7 +32,7 @@ import {
 const TARGET_PAGE_SIZE = 60;
 
 export function LibraryPage() {
-  const { isReady, items, syncError, syncStatus } = useTracker();
+  const { isReady, items, syncError } = useTracker();
   const { user } = useCloudAuth();
   const ownerId = user?.id;
   const { profile: localProfile } = useLocalProfile();
@@ -218,10 +217,10 @@ export function LibraryPage() {
   };
 
   if (!isReady) {
-    if (syncStatus === "error") {
+    if (syncError) {
       return (
         <ErrorState
-          message={syncError ?? "Your library could not be loaded."}
+          message={syncError}
           onRetry={() => window.location.reload()}
         />
       );
@@ -231,11 +230,9 @@ export function LibraryPage() {
 
   return (
     <div className="page-stack page-stack--catalog">
-      <div className="library-toolbar">
-        <LibraryTools />
-        <LibrarySyncControl />
-      </div>
+      <LibraryTools />
       <h1 className="visually-hidden">Library</h1>
+      {syncError && <p className="form-message form-message--error" role="alert">{syncError}</p>}
 
       <section className="query-panel" id="library-results">
         <div className="query-panel__primary">

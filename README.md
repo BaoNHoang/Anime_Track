@@ -235,8 +235,8 @@ rows through Supabase's Data API under the current RLS policy.
 - Tracking writes are local-first for responsive interaction. Authenticated
   libraries are also synchronized to Supabase and cached per account in
   IndexedDB, while compact profile summaries load before the entire library.
-- Library and profile offer **Sync now**. When the app returns to the foreground,
-  it refreshes cloud library data if the previous check is stale.
+- When Banime returns to the foreground, it automatically refreshes cloud
+  library data if the previous check is stale.
 - Account-specific browser caches are separated by owner and cleared during
   sign-out. Row-level security limits database records to their authenticated
   owner.

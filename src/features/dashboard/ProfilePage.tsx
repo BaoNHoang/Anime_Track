@@ -14,7 +14,6 @@ import { Link, useSearchParams } from "react-router-dom";
 import { FavoriteEditor } from "./FavoriteEditor";
 import { ProfileSettings } from "./ProfileSettings";
 import type { FavoriteKind } from "../../domain/account/favorites";
-import { LibrarySyncControl } from "../library/LibrarySyncControl";
 import { displayUserScore } from "../../domain/tracker/score";
 import { createProfileSummary, type ProfileSummary } from "../../domain/tracker/profileSummary";
 import { trackerCloudRepository } from "../../services/supabase/trackerCloudRepository";
@@ -36,7 +35,7 @@ export function ProfilePage() {
 }
 
 function ProfileOverview() {
-  const { items, isReady, isLoadingUncachedLibrary, syncError, syncStatus } = useTracker();
+  const { items, isReady, isLoadingUncachedLibrary, syncError } = useTracker();
   const { user } = useCloudAuth();
   const { profile: localProfile } = useLocalProfile();
   const owner = user?.id;
@@ -54,10 +53,10 @@ function ProfileOverview() {
   }, [isLoadingUncachedLibrary, owner]);
 
   if (!profileSummary) {
-    if (syncStatus === "error") {
+    if (syncError) {
       return (
         <ErrorState
-          message={syncError ?? "Your profile data could not be loaded."}
+          message={syncError}
           onRetry={() => window.location.reload()}
         />
       );
@@ -120,10 +119,7 @@ function ProfileOverview() {
           fallback={<span className="profile-hero__banner small-image-fallback" aria-hidden="true" />}
         />
         <div className="profile-hero__shade" />
-        <div className="profile-hero__actions">
-          <Link className="profile-hero__edit" to="/profile?edit=profile">Edit profile</Link>
-          <LibrarySyncControl />
-        </div>
+        <Link className="profile-hero__edit" to="/profile?edit=profile">Edit profile</Link>
         <div className="profile-hero__identity">
           <ImageWithFallback src={profileAvatarSrc(displayProfile)} fallbackSrc={profileAvatar(displayProfile.avatarId).src} fallback={<span className="small-image-fallback" aria-hidden="true" />} />
           <div>
@@ -131,6 +127,7 @@ function ProfileOverview() {
           </div>
         </div>
       </header>
+      {syncError && <p className="form-message form-message--error" role="alert">{syncError}</p>}
 
       <section className="watch-summary" aria-label="Library summary">
         <div className="watch-summary__stats">
