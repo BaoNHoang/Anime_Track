@@ -42,9 +42,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   const [items, setItems] = useState<TrackedAnime[]>(() =>
     configured ? EMPTY_ITEMS : trackerRepository.getAll()
   );
-  const [syncStatus, setSyncStatus] = useState<
-    "local" | "syncing" | "synced" | "error"
-  >("local");
+  const [isSyncing, setIsSyncing] = useState(false);
   const [syncError, setSyncError] = useState<string>();
   const [hydratedUserId, setHydratedUserId] = useState<string>();
   const [uncachedUserId, setUncachedUserId] = useState<string>();
@@ -63,7 +61,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   const itemsRef = useRef(items);
   const syncedUserRef = useRef<string | undefined>(undefined);
   const lastCloudReadRef = useRef<CloudLibraryVerification>({});
-  const refreshFlightRef = useRef<{ owner: string; promise: Promise<boolean> } | undefined>(undefined);
+  const refreshingOwners = useRef(new Set<string>());
   const userId = user?.id;
   const activeUserIdRef = useRef(userId);
   const isReady =
@@ -77,14 +75,15 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   const enqueueCloud = useCallback(() => {
     const owner = activeUserIdRef.current;
     if (!owner) return;
-    setSyncStatus("syncing");
+    setIsSyncing(true);
     setSyncError(undefined);
     void libraryOutbox.flush(owner, () => activeUserIdRef.current === owner)
-      .then(() => { if (activeUserIdRef.current === owner) setSyncStatus("synced"); })
       .catch((error: unknown) => {
         if (activeUserIdRef.current !== owner) return;
-        setSyncStatus("error");
         setSyncError(error instanceof Error ? error.message : "Sync failed.");
+      })
+      .finally(() => {
+        if (activeUserIdRef.current === owner) setIsSyncing(false);
       });
   }, []);
 
@@ -93,7 +92,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     if (owner && trackChanges) {
       try { libraryOutbox.record(owner, itemsRef.current, next); }
       catch {
-        setSyncStatus("error");
+        setIsSyncing(false);
         setSyncError("This device could not save the edit. Free site storage or export a backup and try again.");
         return false;
       }
@@ -113,13 +112,12 @@ export function TrackerProvider({ children }: PropsWithChildren) {
   const readCloudLibrary = useCallback(async (owner: string, isCancelled?: () => boolean) => {
     const beforeRequest = itemsRef.current;
     const result = await trackerCloudRepository.readLibrary(owner, lastCloudReadRef.current.revision);
-    if (isCancelled?.() || activeUserIdRef.current !== owner || itemsRef.current !== beforeRequest) return false;
+    if (isCancelled?.() || activeUserIdRef.current !== owner || itemsRef.current !== beforeRequest) return;
     // Preserve the cached snapshot for a matching revision. For changed data,
     // pending edits win over the download until the outbox acknowledges them.
     const next = result.items && libraryOutbox.overlay(owner, result.items);
     lastCloudReadRef.current = { verifiedAt: Date.now(), revision: result.revision };
     if (next) saveItems(next, false);
-    return true;
   }, [saveItems]);
 
   useEffect(() => {
@@ -127,41 +125,30 @@ export function TrackerProvider({ children }: PropsWithChildren) {
     return () => window.removeEventListener("online", enqueueCloud);
   }, [enqueueCloud]);
 
-  const refreshLibrary = useCallback((): Promise<boolean> => {
+  useEffect(() => {
     const owner = userId;
-    if (!owner || hydratedUserId !== owner || !navigator.onLine) return Promise.resolve(false);
-    if (refreshFlightRef.current?.owner === owner) return refreshFlightRef.current.promise;
-    setSyncStatus("syncing");
-    setSyncError(undefined);
-    const flight = readCloudLibrary(owner)
-      .then((refreshed) => {
-        if (activeUserIdRef.current !== owner) return false;
-        enqueueCloud();
-        return refreshed;
-      })
-      .catch((error: unknown) => {
+    if (!owner || hydratedUserId !== owner) return;
+    const refreshWhenVisible = async () => {
+      if (document.visibilityState !== "visible" || !navigator.onLine || isSyncing) return;
+      if (isFreshCloudLibrary(lastCloudReadRef.current) || refreshingOwners.current.has(owner)) return;
+      refreshingOwners.current.add(owner);
+      setIsSyncing(true);
+      setSyncError(undefined);
+      try {
+        await readCloudLibrary(owner);
+        if (activeUserIdRef.current === owner) enqueueCloud();
+      } catch (error: unknown) {
         if (activeUserIdRef.current === owner) {
-          setSyncStatus("error");
+          setIsSyncing(false);
           setSyncError(error instanceof Error ? error.message : "Cloud sync failed.");
         }
-        return false;
-      })
-      .finally(() => {
-        if (refreshFlightRef.current?.owner === owner) refreshFlightRef.current = undefined;
-      });
-    refreshFlightRef.current = { owner, promise: flight };
-    return flight;
-  }, [enqueueCloud, hydratedUserId, readCloudLibrary, userId]);
-
-  useEffect(() => {
-    if (!userId || hydratedUserId !== userId) return;
-    const refreshWhenVisible = () => {
-      if (document.visibilityState !== "visible" || !navigator.onLine || syncStatus === "syncing") return;
-      if (!isFreshCloudLibrary(lastCloudReadRef.current)) void refreshLibrary();
+      } finally {
+        refreshingOwners.current.delete(owner);
+      }
     };
     document.addEventListener("visibilitychange", refreshWhenVisible);
     return () => document.removeEventListener("visibilitychange", refreshWhenVisible);
-  }, [hydratedUserId, refreshLibrary, syncStatus, userId]);
+  }, [enqueueCloud, hydratedUserId, isSyncing, readCloudLibrary, userId]);
 
   useEffect(() => {
     if (!initialized) return;
@@ -178,7 +165,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
         setItems([]);
         setUncachedUserId(undefined);
         setHydratedUserId(undefined);
-        setSyncStatus("local");
+        setIsSyncing(false);
         setSyncError(undefined);
       });
       return;
@@ -197,7 +184,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       setItems([]);
       setUncachedUserId(undefined);
       setHydratedUserId(undefined);
-      setSyncStatus("syncing");
+      setIsSyncing(true);
       setSyncError(undefined);
 
       const cachedLibrary = await cloudLibraryCache.get(userId);
@@ -224,7 +211,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
         return;
       } catch (error: unknown) {
         if (cancelled) return;
-        setSyncStatus("error");
+        setIsSyncing(false);
         setSyncError(
           error instanceof Error ? error.message : "Cloud sync failed."
         );
@@ -385,9 +372,7 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       canManage: isReady,
       isReady,
       isLoadingUncachedLibrary,
-      syncStatus: user ? syncStatus : "local",
       syncError: user ? syncError : undefined,
-      refreshLibrary,
       getTracked: (animeId) =>
         visibleItems.find((item) => item.anime.id === animeId),
       addAnime,
@@ -411,10 +396,8 @@ export function TrackerProvider({ children }: PropsWithChildren) {
       isReady,
       items,
       isLoadingUncachedLibrary,
-      refreshLibrary,
       removeAnime,
       syncError,
-      syncStatus,
       updateAnime,
       setEpisodeWatched,
       startRewatch,
