@@ -23,9 +23,7 @@ export async function findUpcomingSeasonNotifications(
   const trackedIds = new Set(items.map((item) => item.anime.id));
   const seenIds = new Set(previouslySeenIds);
 
-  // Keep this background scan sequential. Enqueuing the whole library at once
-  // would place foreground Discover requests behind one rate-limit slot per
-  // tracked title on a cold cache.
+  // Advance the scan as each background request gets an idle slot.
   const sources = items.filter(
     (item): item is TrackedAnime & { status: ReleaseNotification["trackingStatus"] } =>
       item.status !== "dropped"
@@ -55,7 +53,7 @@ export async function findUpcomingSeasonNotifications(
       continue;
     }
     try {
-      const sequel = await getAnimeById(sequelId, options.signal);
+      const sequel = await getAnimeById(sequelId, options.signal, "background");
       if (!isUpcoming(sequel.status, sequel.startDate, now)) {
         if (/finished airing/i.test(sequel.status) || sequel.startDate) {
           seenIds.add(sequelId);

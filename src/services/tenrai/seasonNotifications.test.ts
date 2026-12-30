@@ -64,6 +64,7 @@ describe("findUpcomingSeasonNotifications", () => {
       })
     ]);
     expect(result.seenSeasonIds).toContain(84);
+    expect(mocks.getAnimeById).toHaveBeenCalledWith(84, undefined, "background");
   });
 
   it("does not recreate a season that was already discovered", async () => {

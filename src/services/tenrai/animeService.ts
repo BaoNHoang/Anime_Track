@@ -2,6 +2,7 @@ import type { Anime, AnimePage } from "../../domain/anime/types";
 import { dedupeAnimeById } from "../../domain/anime/dedupe";
 import { truncateExternalText } from "../../domain/security/validation";
 import { tenraiGet } from "./client";
+import type { TenraiRequestPriority } from "./requestQueue";
 import type {
   TenraiItemResponse,
   TenraiListResponse,
@@ -176,18 +177,20 @@ export async function getTopDecadeAnime(
   return dedupeAnimeById(pages.flatMap((page) => page.data.map(mapTenraiAnime))).slice(0, 50);
 }
 
-function fetchAnimeDetails(id: number, signal?: AbortSignal) {
+function fetchAnimeDetails(id: number, signal?: AbortSignal, priority?: TenraiRequestPriority) {
   return tenraiGet<TenraiItemResponse>(`/anime/${id}/full`, {
     signal,
+    priority,
     cacheMs: 30 * 60 * 1000
   });
 }
 
 export async function getAnimeById(
   id: number,
-  signal?: AbortSignal
+  signal?: AbortSignal,
+  priority?: TenraiRequestPriority
 ): Promise<Anime> {
-  const response = await fetchAnimeDetails(id, signal);
+  const response = await fetchAnimeDetails(id, signal, priority);
   return mapTenraiAnime(response.data);
 }
 
@@ -226,6 +229,7 @@ export async function getAnimeSequels(
     `/anime/${id}/relations`,
     {
       signal,
+      priority: "background",
       cacheMs: 24 * 60 * 60 * 1000,
       cacheStorage: "local"
     }

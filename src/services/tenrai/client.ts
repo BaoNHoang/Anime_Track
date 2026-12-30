@@ -1,13 +1,12 @@
+import { enqueueTenraiRequest, type TenraiRequestPriority } from "./requestQueue";
+
 const API_BASE_URL = "https://api.tenrai.org/v1";
-const MIN_REQUEST_INTERVAL_MS = 500;
 const CACHE_STORAGE_PREFIX = "banime:tenrai-cache:v1:";
 const MAX_MEMORY_CACHE_ENTRIES = 120;
 const MAX_PERSISTENT_CACHE_ENTRIES = 120;
 const MAX_RESPONSE_BYTES = 2 * 1024 * 1024;
 type CacheStorageTarget = "session" | "local";
 
-let requestQueue = Promise.resolve();
-let lastRequestStartedAt = 0;
 const responseCache = new Map<
   string,
   { expiresAt: number; value: unknown }
@@ -99,35 +98,6 @@ async function readBoundedJson<T>(response: Response): Promise<T> {
   }
 }
 
-function waitForAbortableDelay(ms: number, signal?: AbortSignal) {
-  if (ms <= 0) return Promise.resolve();
-  signal?.throwIfAborted();
-
-  return new Promise<void>((resolve, reject) => {
-    const timeout = globalThis.setTimeout(() => {
-      signal?.removeEventListener("abort", onAbort);
-      resolve();
-    }, ms);
-    const onAbort = () => {
-      globalThis.clearTimeout(timeout);
-      reject(signal?.reason ?? new DOMException("The request was aborted.", "AbortError"));
-    };
-    signal?.addEventListener("abort", onAbort, { once: true });
-  });
-}
-
-async function waitForRateLimit(signal?: AbortSignal) {
-  signal?.throwIfAborted();
-  const waitTime = Math.max(
-    0,
-    MIN_REQUEST_INTERVAL_MS - (Date.now() - lastRequestStartedAt)
-  );
-
-  await waitForAbortableDelay(waitTime, signal);
-
-  lastRequestStartedAt = Date.now();
-}
-
 function getStorageKey(path: string) {
   return `${CACHE_STORAGE_PREFIX}${encodeURIComponent(path)}`;
 }
@@ -195,44 +165,34 @@ export async function tenraiGet<T>(
     signal?: AbortSignal;
     cacheMs?: number;
     cacheStorage?: CacheStorageTarget;
+    priority?: TenraiRequestPriority;
   } = {}
 ): Promise<T> {
-  const cacheStorage = options.cacheStorage ?? "session";
+  const { cacheStorage = "session", cacheMs = 5 * 60 * 1000, priority, signal } = options;
+  signal?.throwIfAborted();
   const cached = readCachedResponse<T>(path, cacheStorage);
   if (cached !== undefined) return cached;
 
-  const waitForRequestSlot = () => waitForRateLimit(options.signal);
-  requestQueue = requestQueue.then(waitForRequestSlot, waitForRequestSlot);
-  await requestQueue;
-  options.signal?.throwIfAborted();
+  return enqueueTenraiRequest(async () => {
+    const timeout = AbortSignal.timeout(15000);
+    const response = await fetch(`${API_BASE_URL}${path}`, {
+      // Fail closed on redirects so requests stay on the configured API origin.
+      redirect: "error",
+      signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
+      headers: { Accept: "application/json" }
+    });
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
-    // The API origin is fixed. Failing closed on redirects prevents a
-    // compromised or misconfigured upstream from sending this request to an
-    // unvalidated final destination.
-    redirect: "error",
-    signal: options.signal
-      ? AbortSignal.any([options.signal, AbortSignal.timeout(15000)])
-      : AbortSignal.timeout(15000),
-    headers: { Accept: "application/json" }
-  });
+    if (!response.ok) {
+      throw new TenraiApiError(
+        response.status === 429
+          ? "Tenrai is receiving too many requests. Try again in a moment."
+          : "Tenrai could not load this anime data.",
+        response.status
+      );
+    }
 
-  if (!response.ok) {
-    throw new TenraiApiError(
-      response.status === 429
-        ? "Tenrai is receiving too many requests. Try again in a moment."
-        : "Tenrai could not load this anime data.",
-      response.status
-    );
-  }
-
-  const data = await readBoundedJson<T>(response);
-  writeCachedResponse(
-    path,
-    data,
-    options.cacheMs ?? 5 * 60 * 1000,
-    cacheStorage
-  );
-
-  return data;
+    const data = await readBoundedJson<T>(response);
+    writeCachedResponse(path, data, cacheMs, cacheStorage);
+    return data;
+  }, { priority, signal });
 }

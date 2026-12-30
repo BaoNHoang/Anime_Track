@@ -73,7 +73,8 @@ focus, and every two minutes while visible; background or offline devices reconc
 next connect. Clearing an alert or marking its episode watched removes the
 same account message everywhere.
 
-The inbox now loads and syncs episode messages before scanning for sequels.
+The inbox loads and syncs episode messages before scanning for sequels. Sequel
+catalog requests wait until foreground catalog work has finished.
 Use **Notifications → Check now** to retry; failures are shown on the page.
 The page also reports watching titles without broadcast schedules. Episode
 alerts use saved premiere/broadcast metadata and cannot confirm an actual

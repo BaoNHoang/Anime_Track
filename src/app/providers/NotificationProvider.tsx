@@ -54,6 +54,7 @@ export function NotificationProvider({ children }: PropsWithChildren) {
     return () => {
       activeOwnerRef.current = undefined;
       seasonAbortRef.current?.abort();
+      seasonAbortRef.current = undefined;
     };
   }, [ownerId]);
 
@@ -91,11 +92,10 @@ export function NotificationProvider({ children }: PropsWithChildren) {
 
       // Episode delivery and inbox hydration finish before the optional catalog scan.
       const last = seasonCheckRef.current;
-      if ((!last || last.owner !== ownerId || Date.now() - last.at >= SEASON_CHECK_INTERVAL_MS)
+      if (!seasonAbortRef.current && (!last || last.owner !== ownerId || Date.now() - last.at >= SEASON_CHECK_INTERVAL_MS)
         && navigator.onLine) {
         seasonCheckRef.current = { owner: ownerId, at: Date.now() };
         const controller = new AbortController();
-        seasonAbortRef.current?.abort();
         seasonAbortRef.current = controller;
         const offset = seasonOffsetRef.current;
         seasonOffsetRef.current += 25;
@@ -103,13 +103,13 @@ export function NotificationProvider({ children }: PropsWithChildren) {
           offset, limit: 25, signal: controller.signal
         })
           .then(async (seasons) => {
-            if (activeOwnerRef.current !== ownerId) return;
+            if (controller.signal.aborted || activeOwnerRef.current !== ownerId) return;
             const knownIds = new Set(state.seenSeasonIds);
             if (!seasons.notifications.length && !seasons.seenSeasonIds.some((id) => !knownIds.has(id))) return;
             const latest = configured
               ? await notificationCloudRepository.get(ownerId)
               : notificationRepository.get(ownerId);
-            if (activeOwnerRef.current !== ownerId) return;
+            if (controller.signal.aborted || activeOwnerRef.current !== ownerId) return;
             const combined = pruneReleaseNotifications(
               mergeReleaseNotifications(latest.notifications, seasons.notifications), itemsRef.current
             );
@@ -123,14 +123,16 @@ export function NotificationProvider({ children }: PropsWithChildren) {
                   [], ownerId
                 )
               : { ...latest, notifications: combined, seenSeasonIds: seasons.seenSeasonIds };
-            if (activeOwnerRef.current !== ownerId) return;
+            if (controller.signal.aborted || activeOwnerRef.current !== ownerId) return;
             if (!configured) notificationRepository.save(ownerId, updated);
             setNotifications(pruneReleaseNotifications(updated.notifications, itemsRef.current));
           }).catch(() => {
-            if (activeOwnerRef.current === ownerId) {
+            if (!controller.signal.aborted && activeOwnerRef.current === ownerId) {
               seasonCheckRef.current = undefined;
               setError("Season announcements could not refresh. Episode checks will continue.");
             }
+          }).finally(() => {
+            if (seasonAbortRef.current === controller) seasonAbortRef.current = undefined;
           });
       }
     } catch (failure) {
