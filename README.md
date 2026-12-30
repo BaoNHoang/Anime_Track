@@ -38,8 +38,9 @@ does not scrape providers or host episodes.
   or CSV. Banime CSV includes a full `record_json` column to retain checklist
   history, dates, and preferences. The summary columns are for reading in a
   spreadsheet. Import uses `record_json`.
-- After opening the app online, the installed app shell and previously cached
-  catalog responses can be used offline. A previously signed-in account can
+- After opening the app online, core screens and previously cached catalog
+  responses can be used offline. Secondary screens cache their code on the
+  first visit in the installed app. A previously signed-in account can
   reopen its saved library while offline. Local account display data is not an
   authentication credential; the server still validates cookies and account
   ownership for every sync.

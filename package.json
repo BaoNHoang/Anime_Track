@@ -11,6 +11,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "perf:home": "node scripts/measure-home.mjs",
+    "perf:pwa": "node scripts/measure-pwa.mjs",
     "preview": "vite preview"
   },
   "dependencies": {
