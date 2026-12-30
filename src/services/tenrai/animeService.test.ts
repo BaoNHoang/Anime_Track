@@ -119,7 +119,8 @@ describe("getTopAnime", () => {
       "/anime/42/relations",
       expect.objectContaining({
         cacheMs: 24 * 60 * 60 * 1000,
-        cacheStorage: "local"
+        cacheStorage: "local",
+        priority: "background"
       })
     );
   });

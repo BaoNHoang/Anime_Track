@@ -91,3 +91,26 @@ field network traces show users hitting rate limits or waiting on a shelf.
 For field data, check the deployed Home URL in Chrome DevTools or PageSpeed
 Insights and compare the 75th percentile before prioritizing further work.
 See [Google's Web Vitals measurement guide](https://web.dev/articles/vitals-measurement-getting-started).
+
+## Service worker install footprint
+
+Build and serve a production preview, then run
+`npm run perf:pwa -- http://127.0.0.1:4173/`. This opens a fresh Pixel 7
+browser context, waits for the service worker to take control, and measures the
+decoded responses in Cache Storage.
+
+Compared with the build after request prioritization (`b00b1c1`):
+
+| Precache measure | Before | Core screens only |
+| --- | ---: | ---: |
+| Cached entries | 47 | 31 |
+| JavaScript files | 37 | 21 |
+| JavaScript, decoded | 548.0 KiB | 487.8 KiB |
+| Total cache, decoded | 716.8 KiB | 656.6 KiB |
+
+The installed cache shrank by 60.2 KiB (8.4%). Home, Discover, Library,
+Profile, Watch Calendar, Notifications, the account screen, and the anime
+drawer precache their code and shared dependencies. Secondary screen code
+is cached as it is loaded online. A production-preview browser check
+opened Library and its detail drawer offline, then revisited an already
+loaded News tab offline.

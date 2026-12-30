@@ -63,12 +63,56 @@ describe("Tenrai client response limits", () => {
 
     const controller = new AbortController();
     const cancelled = expect(tenraiGet("/cancelled-queue-test", {
-      signal: controller.signal
+      signal: controller.signal, priority: "background"
     })).rejects.toMatchObject({ name: "AbortError" });
     await vi.advanceTimersByTimeAsync(0);
     controller.abort();
 
     await cancelled;
     expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("allows a new query to cancel before using an idle slot", async () => {
+    vi.resetModules();
+    const { tenraiGet: freshClient } = await import("./client");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+    const cancelled = expect(freshClient("/cancel-before-dispatch", {
+      signal: controller.signal
+    })).rejects.toMatchObject({ name: "AbortError" });
+    controller.abort();
+    await cancelled;
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("starts foreground requests before queued sequel work without bypassing rate limits", async () => {
+    vi.useFakeTimers();
+    let completeFirst!: (response: Response) => void;
+    const firstResponse = new Promise<Response>((resolve) => { completeFirst = resolve; });
+    const starts: Array<{ path: string; at: number }> = [];
+    const fetchMock = vi.fn((url: string) => {
+      const path = new URL(url).pathname;
+      starts.push({ path, at: Date.now() });
+      return path.endsWith("/first-foreground") ? firstResponse : Promise.resolve(new Response("{}"));
+    });
+    vi.stubGlobal("fetch", fetchMock);
+
+    const first = tenraiGet("/first-foreground");
+    await vi.runAllTimersAsync();
+    const sequel = tenraiGet("/queued-sequel", { priority: "background" });
+    const search = tenraiGet("/new-search");
+    await vi.runAllTimersAsync();
+    await search;
+    expect(starts.map(({ path }) => path)).toEqual(["/v1/first-foreground", "/v1/new-search"]);
+
+    completeFirst(new Response("{}"));
+    await vi.runAllTimersAsync();
+    await Promise.all([first, sequel]);
+    expect(starts.map(({ path }) => path)).toEqual([
+      "/v1/first-foreground", "/v1/new-search", "/v1/queued-sequel"
+    ]);
+    expect(starts[1].at - starts[0].at).toBeGreaterThanOrEqual(500);
+    expect(starts[2].at - starts[1].at).toBeGreaterThanOrEqual(500);
   });
 });

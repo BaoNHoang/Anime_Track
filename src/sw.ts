@@ -1,16 +1,38 @@
 /// <reference lib="webworker" />
 import { clientsClaim } from "workbox-core";
 import { ExpirationPlugin } from "workbox-expiration";
-import { precacheAndRoute } from "workbox-precaching";
+import { createHandlerBoundToURL, precacheAndRoute } from "workbox-precaching";
 import { registerRoute } from "workbox-routing";
 import { CacheFirst, NetworkFirst } from "workbox-strategies";
 import { RELEASE_PUSH_NOTICE } from "../supabase/functions/_shared/pushNotice";
+import { rewrites } from "../vercel.json";
 
 declare let self: ServiceWorkerGlobalScope & { __WB_MANIFEST: Array<unknown> };
 
 self.skipWaiting();
 clientsClaim();
 precacheAndRoute(self.__WB_MANIFEST);
+
+const appRoutes = new Set(rewrites.map(({ source }) => source));
+registerRoute(
+  ({ request, sameOrigin, url }) => sameOrigin && request.mode === "navigate" && appRoutes.has(url.pathname),
+  createHandlerBoundToURL("/index.html")
+);
+
+registerRoute(
+  ({ request, sameOrigin, url }) => sameOrigin && request.destination === "script"
+    && /^\/assets\/[^/]+-[\w-]+\.js$/.test(url.pathname),
+  new CacheFirst({
+    cacheName: "banime-visited-scripts-v1",
+    plugins: [
+      {
+        cacheWillUpdate: async ({ response }) => response.status === 200 &&
+          /(?:java|ecma)script/i.test(response.headers.get("content-type") ?? "") ? response : null
+      },
+      new ExpirationPlugin({ maxEntries: 96, maxAgeSeconds: 30 * 24 * 60 * 60 })
+    ]
+  })
+);
 
 registerRoute(
   ({ request, sameOrigin, url }) => sameOrigin && request.destination === "image"

@@ -38,8 +38,9 @@ does not scrape providers or host episodes.
   or CSV. Banime CSV includes a full `record_json` column to retain checklist
   history, dates, and preferences. The summary columns are for reading in a
   spreadsheet. Import uses `record_json`.
-- After opening the app online, the installed app shell and previously cached
-  catalog responses can be used offline. A previously signed-in account can
+- After opening the app online, core screens and previously cached catalog
+  responses can be used offline. Secondary screens cache their code on the
+  first visit in the installed app. A previously signed-in account can
   reopen its saved library while offline. Local account display data is not an
   authentication credential; the server still validates cookies and account
   ownership for every sync.
@@ -73,7 +74,8 @@ focus, and every two minutes while visible; background or offline devices reconc
 next connect. Clearing an alert or marking its episode watched removes the
 same account message everywhere.
 
-The inbox now loads and syncs episode messages before scanning for sequels.
+The inbox loads and syncs episode messages before scanning for sequels. Sequel
+catalog requests wait until foreground catalog work has finished.
 Use **Notifications → Check now** to retry; failures are shown on the page.
 The page also reports watching titles without broadcast schedules. Episode
 alerts use saved premiere/broadcast metadata and cannot confirm an actual
