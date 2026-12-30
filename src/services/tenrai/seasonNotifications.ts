@@ -2,7 +2,7 @@ import type { ReleaseNotification } from "../../domain/notifications/releaseNoti
 import type { TrackedAnime } from "../../domain/tracker/types";
 import { getAnimeById, getAnimeSequels } from "./animeService";
 
-export interface SeasonNotificationResult {
+interface SeasonNotificationResult {
   notifications: ReleaseNotification[];
   seenSeasonIds: number[];
 }

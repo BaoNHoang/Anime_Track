@@ -13,7 +13,7 @@ function drain() {
   const start = queue?.values().next().value;
   if (!queue || !start) return;
 
-  const remaining = MIN_REQUEST_INTERVAL_MS - (Date.now() - lastStartedAt);
+  const remaining = MIN_REQUEST_INTERVAL_MS - (performance.now() - lastStartedAt);
   if (remaining > 0) {
     timer = setTimeout(() => {
       timer = undefined;
@@ -23,7 +23,7 @@ function drain() {
   }
 
   queue.delete(start);
-  lastStartedAt = Date.now();
+  lastStartedAt = performance.now();
   start();
   drain();
 }
@@ -54,6 +54,6 @@ export function enqueueTenraiRequest<T>(
     };
     signal?.addEventListener("abort", abort, { once: true });
     queue.add(start);
-    drain();
+    queueMicrotask(drain);
   });
 }

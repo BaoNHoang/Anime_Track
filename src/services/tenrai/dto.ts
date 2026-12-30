@@ -43,7 +43,7 @@ export interface TenraiAnimeDto {
   relations?: TenraiAnimeRelationDto[];
 }
 
-export interface TenraiPagination {
+interface TenraiPagination {
   current_page: number;
   has_next_page: boolean;
   last_visible_page?: number;
@@ -58,7 +58,7 @@ export interface TenraiItemResponse {
   data: TenraiAnimeDto;
 }
 
-export interface TenraiAnimeRelationDto {
+interface TenraiAnimeRelationDto {
   relation: string;
   entry: Array<{
     mal_id: number;

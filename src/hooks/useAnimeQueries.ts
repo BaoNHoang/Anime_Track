@@ -66,7 +66,7 @@ export function useAnimeBrowse(preset: AnimeBrowsePreset, page = 1) {
   });
 }
 
-export function useTopDecadeAnime(decade: AnimeDecade, enabled = true) {
+export function useTopDecadeAnime(decade: AnimeDecade, enabled: boolean) {
   return useQuery({
     queryKey: ["anime", "decade-top-50", decade],
     queryFn: ({ signal }) => getTopDecadeAnime(decade, signal),

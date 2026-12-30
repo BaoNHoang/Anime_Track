@@ -55,24 +55,14 @@ function trimPersistentCache(storage: Storage) {
     .forEach(({ key }) => storage.removeItem(key));
 }
 
-export class TenraiApiError extends Error {
-  constructor(
-    message: string,
-    public readonly status: number
-  ) {
-    super(message);
-    this.name = "TenraiApiError";
-  }
-}
-
 async function readBoundedJson<T>(response: Response): Promise<T> {
   const contentLength = Number(response.headers.get("content-length"));
   if (Number.isFinite(contentLength) && contentLength > MAX_RESPONSE_BYTES) {
-    throw new TenraiApiError("Tenrai returned too much data.", 502);
+    throw new Error("Tenrai returned too much data.");
   }
 
   if (!response.body) {
-    throw new TenraiApiError("Tenrai returned an empty response.", 502);
+    throw new Error("Tenrai returned an empty response.");
   }
 
   const reader = response.body.getReader();
@@ -85,7 +75,7 @@ async function readBoundedJson<T>(response: Response): Promise<T> {
     total += value.byteLength;
     if (total > MAX_RESPONSE_BYTES) {
       await reader.cancel();
-      throw new TenraiApiError("Tenrai returned too much data.", 502);
+      throw new Error("Tenrai returned too much data.");
     }
     json += decoder.decode(value, { stream: true });
   }
@@ -94,7 +84,7 @@ async function readBoundedJson<T>(response: Response): Promise<T> {
   try {
     return JSON.parse(json) as T;
   } catch {
-    throw new TenraiApiError("Tenrai returned invalid data.", 502);
+    throw new Error("Tenrai returned invalid data.");
   }
 }
 
@@ -183,11 +173,10 @@ export async function tenraiGet<T>(
     });
 
     if (!response.ok) {
-      throw new TenraiApiError(
+      throw new Error(
         response.status === 429
           ? "Tenrai is receiving too many requests. Try again in a moment."
-          : "Tenrai could not load this anime data.",
-        response.status
+          : "Tenrai could not load this anime data."
       );
     }
 

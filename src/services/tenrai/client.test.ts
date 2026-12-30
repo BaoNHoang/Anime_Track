@@ -72,6 +72,20 @@ describe("Tenrai client response limits", () => {
     expect(fetchMock).toHaveBeenCalledTimes(1);
   });
 
+  it("allows a new query to cancel before using an idle slot", async () => {
+    vi.resetModules();
+    const { tenraiGet: freshClient } = await import("./client");
+    const fetchMock = vi.fn();
+    vi.stubGlobal("fetch", fetchMock);
+    const controller = new AbortController();
+    const cancelled = expect(freshClient("/cancel-before-dispatch", {
+      signal: controller.signal
+    })).rejects.toMatchObject({ name: "AbortError" });
+    controller.abort();
+    await cancelled;
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
   it("starts foreground requests before queued sequel work without bypassing rate limits", async () => {
     vi.useFakeTimers();
     let completeFirst!: (response: Response) => void;
