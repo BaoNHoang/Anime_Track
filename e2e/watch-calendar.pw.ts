@@ -70,7 +70,7 @@ test("Watch Calendar uses catalog status and times for the weekly schedule", asy
   await expect.poll(() => [...requested].sort()).toEqual([701, 702, 703]);
 });
 
-test("Quick logs share the first unchecked episode and Undo across Library, Calendar, and Profile", async ({ page }) => {
+test("Calendar and Profile quick logs use the first unchecked episode and support Undo", async ({ page }) => {
   const series = tracked(711, "Series with a gap", "Finished Airing");
   await seedLibrary(page, [
     { ...series, anime: { ...series.anime, episodes: 3 }, progress: 2, episodeHistory: [{ episode: 1 }, { episode: 3 }] },
@@ -82,22 +82,17 @@ test("Quick logs share the first unchecked episode and Undo across Library, Cale
   await page.goto("/library", { waitUntil: "domcontentloaded" });
 
   const libraryGrid = page.locator(".library-grid");
-  const nextEpisode = { name: "Log next episode 2 for Series with a gap", exact: true };
-  const libraryButton = libraryGrid.getByRole("button", nextEpisode);
-  await expect(libraryGrid.getByRole("button", { name: /^Log next episode/ })).toHaveCount(1);
-  await libraryButton.click();
-  await expect(libraryButton).toHaveCount(0);
-  await expect(page.getByRole("dialog")).toHaveCount(0);
-  await expect(page.getByRole("status").filter({ hasText: /Episode 2 watched/ })).toBeVisible();
-  await page.getByRole("button", { name: "Undo", exact: true }).click();
-  await expect(libraryButton).toBeVisible();
+  await expect(libraryGrid.getByRole("button", { name: "Open and edit Series with a gap", exact: true })).toBeVisible();
+  await expect(libraryGrid.getByRole("button", { name: /^Log next episode/ })).toHaveCount(0);
 
   await page.getByRole("link", { name: "Watch calendar", exact: true }).click();
   await page.getByRole("button", { name: "Pick something for tonight" }).click();
   await expect(page.getByText("Continue with episode 2.", { exact: true })).toBeVisible();
+  const nextEpisode = { name: "Log next episode 2 for Series with a gap", exact: true };
   const calendarButton = page.getByRole("region", { name: "Continue watching" }).getByRole("button", nextEpisode);
   await calendarButton.click();
   await expect(calendarButton).toHaveCount(0);
+  await expect(page.getByRole("status").filter({ hasText: /Episode 2 watched/ })).toBeVisible();
   await page.getByRole("button", { name: "Undo", exact: true }).click();
   await expect(calendarButton).toBeVisible();
 

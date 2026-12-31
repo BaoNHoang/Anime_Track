@@ -6,12 +6,10 @@ import { Plus } from "./OwnedIcons";
 export function LogNextEpisodeButton({
   item,
   className,
-  onLog,
   iconOnly = false
 }: {
   item: TrackedAnime;
   className: string;
-  onLog?: () => void;
   iconOnly?: boolean;
 }) {
   const { setEpisodeWatched } = useTracker();
@@ -25,10 +23,7 @@ export function LogNextEpisodeButton({
       type="button"
       aria-label={label}
       title={iconOnly ? label : undefined}
-      onClick={() => {
-        onLog?.();
-        setEpisodeWatched(item.anime.id, episode, true, new Date().toISOString().slice(0, 10));
-      }}
+      onClick={() => setEpisodeWatched(item.anime.id, episode, true, new Date().toISOString().slice(0, 10))}
     >
       {iconOnly ? <Plus size={16} aria-hidden="true" /> : `Log ep. ${episode}`}
     </button>
