@@ -3337,16 +3337,6 @@ p {
   object-fit: cover;
 }
 
-.library-card__log {
-  position: absolute;
-  top: 6px;
-  right: 6px;
-  max-width: calc(100% - 28px);
-  padding-inline: 5px;
-  text-align: center;
-  overflow-wrap: anywhere;
-}
-
 .library-card__overlay {
   position: absolute;
   right: 0;
