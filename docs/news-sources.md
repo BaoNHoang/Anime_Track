@@ -39,6 +39,7 @@ Manga cards show the series publication date or date range supplied by Tenrai.
 `src/features/news/NewsPage.tsx` owns URL selection and keyboard navigation.
 Each panel is lazy-loaded on first selection, and only the active panel is
 mounted. Inactive News panels do not initiate their own source queries.
+The app-wide rotating backdrop can fetch the current season independently.
 
 Panels reuse React Query results and the shared Tenrai response cache while
 entries remain fresh. Headlines and MyAnimeList news responses are cached for

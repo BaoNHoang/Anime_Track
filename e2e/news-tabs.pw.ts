@@ -2,6 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 async function mockReleaseCatalogs(page: Page) {
   const requests: string[] = [];
+  // A fixed backdrop keeps its seasonal catalog requests out of the News assertions.
+  await page.addInitScript(() => localStorage.setItem("banime:anime-theme", "aot"));
   await page.route("**/api/auth/session", (route) => route.fulfill({ json: { user: null } }));
   await page.route("**/v1/**", (route) => {
     const url = new URL(route.request().url());
