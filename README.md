@@ -22,6 +22,8 @@ does not scrape providers or host episodes.
 - [News sources and tabs](docs/news-sources.md) explains News navigation,
   catalog dates, and source caching.
 
+Public policies: [Privacy](https://banime-alpha.vercel.app/privacy), [Terms of Use](https://banime-alpha.vercel.app/terms), and [Accessibility](https://banime-alpha.vercel.app/accessibility). The Terms page includes a rights-holder contact. The [Manrope license](public/fonts/Manrope-LICENSE.txt) covers the bundled font.
+
 ## Feature reference
 
 ### Calendar, discovery, and offline use
@@ -132,8 +134,9 @@ rows through Supabase's Data API under the current RLS policy.
   the library.
 - Marking a title Completed automatically fills its known episode count.
   Progress and scores are validated and cannot exceed their allowed ranges.
-- Watching cards in Library and Watch Calendar can log the first unwatched
+- Watch Calendar and the Profile activity list can log the first unwatched
   episode and record its watch date. The Undo toast can reverse the log.
+  Library posters open the details drawer for episode editing.
 - The library can be searched across titles, studios, genres, and notes. It can
   be filtered by tracking status, anime type, genre, and minimum personal score,
   then sorted by recent update, recent addition, title, score, or progress.
@@ -213,8 +216,8 @@ rows through Supabase's Data API under the current RLS policy.
   watch dates; the page says so when viewing a personal recap.
 - Share creates a bounded public URL containing only the displayed aggregate
   recap values and optional username. It does not expose the library, notes,
-  episode-level history, account ID, or authentication data. Shared values are
-  presentation data and are not treated as verified records.
+  episode-level history, account ID, or authentication data. Copies of a shared
+  URL continue to work after account deletion. The recap is a personal summary.
 
 ### Accounts, privacy, and storage
 
@@ -242,9 +245,9 @@ rows through Supabase's Data API under the current RLS policy.
 - Account-specific browser caches are separated by owner and cleared during
   sign-out. Row-level security limits database records to their authenticated
   owner.
-- The privacy and terms pages document cookies and account data. Users can
-  permanently delete their account and associated profile, library, and profile
-  media from the account controls.
+- Use the profile editor to delete your account, profile, cloud library,
+  notification records, and uploaded profile media. Manage local copies and
+  exports separately.
 
 ### Portability and installation
 
@@ -262,9 +265,10 @@ rows through Supabase's Data API under the current RLS policy.
 - Light and dark themes persist on the current device. Motion respects the
   operating system's reduced-motion preference, and desktop/mobile navigation
   adapt to the available screen size.
-- Anime-inspired background presets for Attack on Titan, One Piece, and Demon
-  Slayer replace the rotating seasonal backdrop with original scenery and a
-  matching palette. The chosen look persists on this device.
+- Seasonal auto rotates Halloween, Thanksgiving, and Christmas artwork in
+  October, November, and December. In other months it rotates anime posters.
+  The Attack on Titan, One Piece, Demon Slayer, and Mushoku Tensei presets
+  keep a fixed background and matching palette on the current device.
 
 ### Route map
 
@@ -273,11 +277,12 @@ rows through Supabase's Data API under the current RLS policy.
 | `/` | Current season, coming soon, decade shelves, and Airing next | Public |
 | `/discover` | Search, feed presets, filters, sorting, and catalog pagination | Public |
 | `/news` | Headlines, MyAnimeList reporting, trailers, and anime and manga catalog releases | Public |
-| `/profile` | Identity, statistics, activity, airing next, genres, favorites, and profile editing | Signed-in user |
+| `/profile` | Identity, statistics, activity, current-season episode alerts, genres, favorites, and profile editing | Signed-in user |
 | `/library` | Personal tracking grid, search, filters, sorting, and pagination | Signed-in user |
+| `/calendar` | Weekly watch planner and episode logging | Signed-in user |
 | `/notifications` | Scheduled-release alerts and clear actions | Signed-in user |
 | `/year-in-review` | Personal annual stats or a bounded public shared recap | Public; personal data requires a signed-in or local profile |
-| `/settings` | Theme, score precision, install, watch provider, imports, exports, and connection status | Signed-in user |
+| `/settings` | Appearance, score controls, installation, device notifications, and library backups | Signed-in user |
 | `/account` | Sign-in, sign-up, verification, and password recovery | Public when signed out |
 | `/privacy`, `/terms`, `/accessibility`, `/sitemap` | Legal, privacy, accessibility, and navigation references | Public |
 
@@ -403,9 +408,10 @@ cloud mutation.
 
 The database stores the complete tracker record as JSON and also maintains
 query columns for status, title, type, score, progress, and added/updated time.
-The schema adds user-scoped B-tree indexes and a trigram title-search index.
-The cloud library API returns bounded pages and the client loads those pages in
-parallel batches. A smaller profile-summary endpoint independently returns
+The schema indexes ownership, status, type, and update time. The browser
+searches the library. Cloud reads use an account revision to skip repeat
+downloads when the library is unchanged, then request bounded pages when it
+changes. Profile alone requests a smaller summary on a cold load. It returns
 statistics, recent activity, favorite genres, and tracked airing titles so the
 profile does not wait for a library containing thousands of rows. Once the
 library is hydrated, deferred search and memoized filtering keep repeated local
@@ -515,7 +521,7 @@ required.
 Supabase sends a warning before automatically pausing a Free Plan project and
 allows it to be resumed for 90 days after a pause. Regular legitimate database
 activity can prevent an inactivity pause, but a paid plan is the appropriate
-choice when production availability must be guaranteed. See Supabase's
+choice when the deployment needs higher availability. See Supabase's
 [Project Pausing guide](https://supabase.com/docs/guides/platform/free-project-pausing).
 
 ### Deployment security
@@ -576,10 +582,10 @@ WAF.
 
 A phone can install Banime as an app after it is deployed over HTTPS.
 
-1. Deploy the repository to Vercel, Netlify, Cloudflare Pages, or another
-   static HTTPS host.
-2. Add the same Supabase environment variables to the hosting provider.
-3. Add the deployed URL to the Supabase Auth redirect URL allow list.
+1. Deploy to Vercel for account mode. A static HTTPS host can serve local-only
+   mode when built with `VITE_ACCOUNT_AUTH_ENABLED=false` and SPA fallback routing.
+2. For account mode, set the server environment variables on Vercel.
+3. For account mode, add the deployed account URL to the Supabase Auth redirect allow list.
 4. Open the deployed site on the phone.
 5. Android: use Chrome's **Install app** or **Add to Home screen** action.
 6. iPhone: use Safari's **Share > Add to Home Screen** action.
@@ -604,8 +610,9 @@ when deployed to Vercel or Netlify.
 - `src/components`: Shared presentation components
 - `docs`: Engineering history and long-form project records
 
-Tenrai is read-only. Personal tracking data is never sent to Tenrai or
-MyAnimeList.
+Tenrai is read-only. Catalog calls can contain search terms and title IDs
+selected from a library for metadata, import enrichment, or release checks.
+Account credentials, notes, scores, and episode history stay out of these calls.
 
 Profile favorites use Tenrai only for public catalog search. The selected and
 ordered favorites remain in local browser storage or the authenticated Banime
@@ -614,5 +621,6 @@ the `favorites` JSONB column and size constraint.
 
 Provider references:
 
-- [Tenrai API documentation](https://api.tenrai.org/llms.txt)
+- [Tenrai API documentation](https://api.tenrai.org/documentation)
+- [Tenrai terms](https://tenrai.org/terms) and [privacy policy](https://tenrai.org/privacy)
 - [Tenrai service status](https://tenrai.org/status)

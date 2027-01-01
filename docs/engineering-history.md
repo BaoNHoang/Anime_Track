@@ -2,7 +2,9 @@
 
 Banime retired its ChatGPT MCP integration on December 3, 2026. Earlier
 architecture notes and entries document that integration as it existed at
-the time. See the [README](../README.md) for the supported deployment setup.
+the time. See the [README](../README.md) for the supported deployment setup,
+current features, and links to the published policies. Architecture snapshots
+also reflect the builds and deployments reviewed at the time.
 
 This document is the durable development record for Banime. It describes the
 current architecture, data flows, development workflow, engineering decisions,
@@ -20,7 +22,7 @@ is incorrect, add a dated correction rather than silently changing the event.
 | Version | `0.1.0` development snapshot |
 | Document owner | Project maintainer |
 | Created | 2026-06-06 |
-| Last updated | 2026-09-04 |
+| Last updated | 2026-12-31 |
 | Time zone | America/New_York |
 | Workspace | `C:\Users\bao12\OneDrive\Desktop\Anime_Track` |
 | Status | Active development |
@@ -2991,3 +2993,15 @@ treated as a development snapshot until:
   release checklist.
 - Physical phone installation is tested.
 - A release tag and rollback procedure are created.
+
+### HIST-0046 - 2026-12-31 - Refresh public policies and documentation
+
+- Updated the Privacy Policy, Terms of Use, and Accessibility pages against
+  the application code. Added direct policy links to account entry screens.
+- Documented direct catalog and image requests, profile media, device push,
+  share-link persistence, and self-service account deletion.
+- Confirmed that Tenrai's API permission is distinct from rights in third-party
+  content. A production legal review still needs the operator's jurisdiction
+  and identity details, actual vendor log and backup retention, and the
+  permissions for third-party assets. Attribution records the source and
+  does not establish permission.

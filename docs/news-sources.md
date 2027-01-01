@@ -22,7 +22,9 @@ append without reshuffling earlier stories. **View anime** opens the existing
 details drawer for library controls.
 
 Story links open the original publisher, and trailers open their
-catalog-supplied video destination.
+catalog-supplied video destination. Catalog material and linked reporting
+remain subject to the rights of their respective owners. See the
+[Tenrai terms](https://tenrai.org/terms) for third-party content conditions.
 
 ## Reading release dates
 
@@ -37,6 +39,7 @@ Manga cards show the series publication date or date range supplied by Tenrai.
 `src/features/news/NewsPage.tsx` owns URL selection and keyboard navigation.
 Each panel is lazy-loaded on first selection, and only the active panel is
 mounted. Inactive News panels do not initiate their own source queries.
+The app-wide rotating backdrop can fetch the current season independently.
 
 Panels reuse React Query results and the shared Tenrai response cache while
 entries remain fresh. Headlines and MyAnimeList news responses are cached for

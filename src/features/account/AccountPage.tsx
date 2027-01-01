@@ -1,6 +1,7 @@
 import { KeyRound, LogIn, MailCheck, UserRound } from "../../components/OwnedIcons";
 import { useState, type FormEvent } from "react";
 import {
+  Link,
   Navigate,
   useLocation,
   useNavigate,
@@ -138,6 +139,12 @@ export function AccountPage() {
             {message && <p className={`form-message form-message--${message.tone}`} role={message.tone === "error" ? "alert" : "status"}>{message.text}</p>}
             <button className="button" disabled={submitting}>{submitting ? "Working..." : mode === "sign_in" ? "Sign in" : mode === "sign_up" ? "Create account" : mode === "verify" ? "Verify email" : mode === "forgot" ? "Send reset code" : "Update password"}</button>
           </form>
+          {(mode === "sign_in" || mode === "sign_up") && (
+            <p className="account-form-links">
+              <Link to="/terms">Terms of Use</Link>
+              <Link to="/privacy">Privacy Policy</Link>
+            </p>
+          )}
           <div className="account-form-links">
             {mode === "sign_in" && <button type="button" onClick={() => switchMode("forgot")}>Forgot password?</button>}
             {(mode === "forgot" || mode === "reset" || mode === "verify") && <button type="button" onClick={() => switchMode("sign_in")}>Back to sign in</button>}

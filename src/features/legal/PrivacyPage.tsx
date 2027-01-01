@@ -1,265 +1,128 @@
-import { ExternalLink, ShieldCheck } from "../../components/OwnedIcons";
-
-const PRIVACY_EMAIL = "bao12162003@gmail.com";
+import { Link } from "react-router-dom";
+import { ShieldCheck } from "../../components/OwnedIcons";
+import { PolicyContact } from "./PolicyContact";
 
 export function PrivacyPage() {
   return (
     <div className="page-stack legal-page">
       <header className="page-heading legal-page__heading">
-        <span className="legal-page__mark" aria-hidden="true">
-          <ShieldCheck size={22} />
-        </span>
+        <span className="legal-page__mark" aria-hidden="true"><ShieldCheck size={22} /></span>
         <div>
           <h1>Privacy Policy</h1>
-          <p>Last updated: September 6, 2026</p>
+          <p>Effective December 31, 2026</p>
         </div>
       </header>
-
       <div className="legal-copy">
         <p>
-          This Privacy Policy explains how Banime handles information when you
-          use the Banime website, install its web app, or create an account.
-          Banime is an anime discovery and personal tracking service.
+          This policy covers the Banime website, installed web app, and accounts.
+          Banime is an independent anime tracker run by the
+          {" "}<a href="https://github.com/BaoNHoang/Anime_Track">project maintainer</a>.
+          You can browse the public catalog without an account.
         </p>
-
         <section>
-          <h2>Information we handle</h2>
-          <p>Depending on how you use Banime, this can include:</p>
+          <h2>What we collect and why</h2>
           <ul>
-            <li>
-              Account information: email address, username, account identifier,
-              verification status, and sign-in provider.
-            </li>
-            <li>
-              Library information: anime entries, watch status, episode
-              progress, scores, notes, episode watch dates, per-show release
-              notification preferences, and the dates you add or update entries.
-            </li>
-            <li>
-              Notification information: scheduled-release alerts, their
-              episode numbers and release times, related upcoming-season
-              alerts, the related season IDs already discovered, and the last
-              time your account checked for new releases.
-            </li>
-            <li>
-              Device storage: your locally stored library, theme choice, watch
-              provider preference, and cached catalog results.
-            </li>
-            <li>
-              Technical information processed by our hosting and security
-              providers, such as IP address, browser/request metadata, and
-              rate-limit events.
-            </li>
+            <li>To create and secure your account, we process your email, username, account ID,
+              verification status, and sign-in provider. Supabase Auth handles passwords for email accounts.</li>
+            <li>To save and sync your tracker, we process library entries, viewing progress, episode
+              dates, rewatch history, scores, notes, favorites, appearance settings, and release preferences.
+              Uploaded avatars and banners are resized and re-encoded to strip original image metadata,
+              stored privately, and served using links that expire.</li>
+            <li>To provide release alerts, we store inbox items, release-check state, and previously
+              discovered sequel IDs. If you enable device notifications, we also store your browser’s
+              push endpoint and subscription keys to deliver alerts through its push service.</li>
+            <li>To operate and protect the service, we and our providers may process IP addresses,
+              browser and request information, error logs, and rate-limit records.</li>
           </ul>
-          <p>
-            Banime does not ask for payment card information, precise location,
-            contacts, microphone, camera, or health information.
-          </p>
+          <p>Banime does not sell personal information or use it for targeted advertising.</p>
         </section>
-
         <section>
-          <h2>How information is used</h2>
-          <p>We use information to:</p>
-          <ul>
-            <li>create, secure, and recover accounts;</li>
-            <li>store and synchronize your private anime library;</li>
-            <li>calculate annual viewing stats in your browser;</li>
-            <li>provide anime discovery, news, and external watch-search links;</li>
-            <li>prevent abuse, authenticate requests, apply rate limits, and
-              investigate service errors; and</li>
-            <li>maintain and improve the reliability and security of Banime.</li>
-          </ul>
+          <h2>Cookies and device storage</h2>
           <p>
-            Banime does not sell personal information or use it for targeted
-            advertising. We do not intentionally send your library, notes, or
-            account credentials to anime catalog providers.
-          </p>
-        </section>
-
-        <section>
-          <h2>Local storage, cookies, and cache</h2>
-          <p>
-            Banime is local-first. Your library is stored in your browser so it
-            can remain available on your device. If you sign in, Banime can also
-            synchronize that library and release-notification inbox to your
-            account. You can clear local data through your browser settings;
-            doing so does not delete cloud copies associated with a signed-in
-            account.
-          </p>
-          <p>
-            When account features are enabled, Banime uses essential,
-            HttpOnly session cookies to keep you signed in and protect account
-            requests. Banime also caches public
-            catalog content to reduce repeated requests. Banime does not
-            currently use advertising or analytics cookies.
+            Banime uses session cookies for sign-in and account security. These cookies use
+            {" "}<code>HttpOnly</code> and <code>SameSite=Lax</code>, with <code>Secure</code> on the
+            production HTTPS site. Banime currently sets no advertising or analytics cookies and
+            handles requests the same way when a browser sends a Do Not Track signal.
           </p>
           <dl className="cookie-list">
-            <div>
-              <dt><code>banime_access</code></dt>
-              <dd>
-                Authenticates account requests. It expires with the short-lived
-                access session, typically in about one hour.
-              </dd>
-            </div>
-            <div>
-              <dt><code>banime_refresh</code></dt>
-              <dd>
-                Renews a signed-in session without asking you to log in again.
-                It expires after 30 days or is removed when you sign out or
-                delete your account.
-              </dd>
-            </div>
-            <div>
-              <dt><code>banime_pkce</code></dt>
-              <dd>
-                Protects the Google sign-in redirect. It expires after 10
-                minutes and is removed when the sign-in callback finishes.
-              </dd>
-            </div>
+            <div><dt><code>banime_access</code></dt><dd>Authenticates requests until the access session expires.</dd></div>
+            <div><dt><code>banime_refresh</code></dt><dd>Renews the session. Its cookie can last up to 30 days.</dd></div>
+            <div><dt><code>banime_pkce</code></dt><dd>Protects Google sign-in redirects and expires after 10 minutes.</dd></div>
           </dl>
           <p>
-            These cookies are limited to Banime, use <code>SameSite=Lax</code>,
-            cannot be read by browser JavaScript, and use <code>Secure</code> on
-            the production HTTPS site. They are strictly necessary for the
-            account service you request. Banime does not show a cookie-consent
-            banner because it does not currently set optional analytics,
-            advertising, or social-tracking cookies. If optional cookies are
-            introduced, Banime will request consent where required before
-            setting them.
-          </p>
-          <p>
-            Browser local storage and the offline application cache are not
-            cookies. They hold your local library, preferences, and public
-            catalog files, your last account display profile, cached notifications,
-            and pending account-specific library edits.
-            Pending edits remain on this device until synchronized or site data
-            is cleared. You can remove them through your browser&apos;s site-data
-            controls.
+            Browser storage can retain your library, notification inbox, preferences, account display
+            information, and pending edits for offline use and later sync. The service worker caches
+            app files and public catalog data. Clearing site data removes local copies and can discard
+            unsynced edits. Cloud copies are managed separately through your account.
           </p>
         </section>
-
         <section>
-          <h2>Service providers and external links</h2>
-          <p>
-            We use service providers to operate Banime. They may process
-            information under their own policies:
-          </p>
+          <h2>Service providers and external content</h2>
           <ul>
-            <li>
-              Vercel hosts the website and server functions.
-            </li>
-            <li>
-              Supabase provides authentication and the database used for cloud
-              sync.
-            </li>
-            <li>
-              The email delivery provider configured through Supabase sends
-              account verification and password-recovery emails.
-            </li>
-            <li>
-              Google processes sign-in information only when you choose Google
-              sign-in.
-            </li>
-            <li>
-              Upstash may process rate-limit keys when distributed rate limiting
-              is enabled.
-            </li>
-            <li>
-              Tenrai provides public anime catalog, schedule, and news data.
-            </li>
+            <li><a href="https://vercel.com/legal/privacy-notice">Vercel</a> hosts the site and API and processes requests.</li>
+            <li><a href="https://supabase.com/privacy">Supabase</a> provides account authentication,
+              database storage, private profile media storage, and scheduled jobs. The configured email
+              delivery service sends verification and recovery messages.</li>
+            <li><a href="https://policies.google.com/privacy">Google</a> handles Google sign-in when you choose it.</li>
+            <li><a href="https://upstash.com/trust/privacy.pdf">Upstash</a> processes rate-limit keys
+              and counters when distributed rate limiting is enabled.</li>
+            <li><a href="https://tenrai.org/privacy">Tenrai</a> provides catalog and news data. Requests
+              can include your search terms or IDs of titles you track, and direct browser requests
+              expose your IP address to Tenrai. Banime keeps notes and credentials out of catalog requests.</li>
           </ul>
           <p>
-            Banime may link to external watch-search or availability services.
-            Those sites are independent and their privacy practices apply after
-            you leave Banime.
+            Catalog images can load directly from third-party image hosts, which receive your IP address
+            and browser request information. If you open a news, trailer, or streaming link, the
+            destination handles your visit under its own privacy policy.
+          </p>
+          <p>
+            We may disclose information when reasonably necessary to operate the service, comply with
+            law or valid legal process, prevent fraud or abuse, or protect users and the public.
           </p>
         </section>
-
         <section>
-          <h2>Sharing and disclosure</h2>
+          <h2>Shared year-in-review links</h2>
           <p>
-            We do not rent, sell, or publicly disclose your personal library.
-            We may disclose information when reasonably necessary to operate the
-            service, comply with applicable law or valid legal process, protect
-            the rights and safety of users or the public, or prevent fraud and
-            abuse.
-          </p>
-          <p>
-            If you choose Share recap, Banime creates a public link containing
-            the displayed annual totals, monthly episode counts, favorite genre
-            and studio aggregates, and your username. The link does not include
-            library entries, notes, episode-level history, account identifiers,
-            or authentication data. Anyone with the link can view and forward
-            those aggregate values.
+            If you choose Share recap, the public URL can contain your username, year, total watch time,
+            episode and title counts, completion rate, monthly totals, and genre and studio summaries.
+            Anyone with the link can view or forward it. The values are in the URL itself, so deleting
+            an account cannot revoke copies. Private notes and individual watch records stay out of the link.
           </p>
         </section>
-
         <section>
-          <h2>Retention and your choices</h2>
+          <h2>Retention, deletion, and your choices</h2>
           <p>
-            We keep account and synchronized library data while your account is
-            active or as needed for the purposes described here. You can change
-            account details in Banime, export your library from Settings, sign
-            out the current browser, revoke other device sessions, or delete
-            your account from the Profile page. Self-service
-            deletion removes the Supabase authentication user, profile, and
-            synchronized library, then clears Banime&apos;s session cookies and
-            local library on that browser. You can also ask us to access,
-            correct, or delete personal data. We may need to verify that a
-            request comes from the account holder before acting on it, and some
-            information may be retained where applicable law requires it.
+            We keep account and synced data while your account is active or as needed for the purposes
+            described here. Operational records may be kept for security, recovery, or legal obligations.
+            Use <Link to="/settings">Settings</Link> to export your library, Notifications to manage
+            push for the current browser, or the profile editor to revoke other sessions or delete your account.
           </p>
           <p>
-            To make a privacy request, email <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a> from the
-            email associated with your Banime account. Do not send passwords,
-            verification codes, access tokens, or full library exports by email.
+            Account deletion removes the active authentication account, profile, uploaded media, cloud
+            library, and associated notification records. It signs you out of the current browser.
+            Remove exported files and local copies on other devices separately.
+          </p>
+          <p>
+            Email <PolicyContact /> to request access, correction, a copy, or deletion of personal data,
+            or to exercise other privacy rights available where you live. We may need to verify your
+            identity. Keep passwords, verification codes, tokens, and full library exports out of your message.
           </p>
         </section>
-
         <section>
-          <h2>Children's privacy</h2>
+          <h2>Children’s privacy</h2>
           <p>
-            Banime is not directed to children under 13, and we do not knowingly
-            collect personal information from children under 13. If you believe
-            a child has provided personal information, contact us so we can
-            investigate and delete it where appropriate.
+            Banime is intended for people aged 13 and older. If you believe a child under 13 gave us
+            personal information, email <PolicyContact /> so we can investigate and take appropriate action.
           </p>
         </section>
-
         <section>
-          <h2>Security</h2>
+          <h2>Security and policy changes</h2>
           <p>
-            We use reasonable technical measures designed to protect account and
-            cloud-library information, including encrypted HTTPS connections,
-            server-managed authentication, restricted session cookies, request
-            validation, rate limiting, session
-            revocation controls, and database access controls. No online service
-            can guarantee absolute security.
+            We use HTTPS, server-managed sessions, database access controls, and rate limits to help
+            protect your data. We post policy changes here with a revised effective date and provide
+            any further notice required by applicable law.
           </p>
         </section>
-
-        <section>
-          <h2>Changes and contact</h2>
-          <p>
-            We may update this policy when Banime or applicable requirements
-            change. The current version and its effective date will appear on
-            this page. Questions about this policy can be sent to <a href={`mailto:${PRIVACY_EMAIL}`}>{PRIVACY_EMAIL}</a>.
-          </p>
-          <a
-            className="text-link"
-            href="https://github.com/BaoNHoang/Anime_Track"
-            target="_blank"
-            rel="noreferrer"
-          >
-            View the public project repository <ExternalLink size={14} />
-          </a>
-        </section>
-
-        <p className="legal-copy__notice">
-          This policy describes Banime&apos;s current practices. It is not legal
-          advice; obtain counsel before relying on it for a specific jurisdiction
-          or regulated audience.
-        </p>
       </div>
     </div>
   );

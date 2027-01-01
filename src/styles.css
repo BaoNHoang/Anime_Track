@@ -1371,14 +1371,6 @@ p {
   text-underline-offset: 3px;
 }
 
-.legal-copy__notice {
-  padding: 16px;
-  border: 1px solid color-mix(in srgb, var(--warning) 42%, var(--border));
-  border-radius: 7px;
-  color: var(--muted);
-  background: color-mix(in srgb, var(--warning) 7%, var(--surface));
-}
-
 .section-header,
 .results-heading {
   display: flex;
@@ -4252,7 +4244,7 @@ p {
   margin-top: 18px;
 }
 
-.account-form-links button {
+.account-form-links :is(button, a) {
   padding: 4px;
   border: 0;
   color: var(--muted);
@@ -4262,7 +4254,7 @@ p {
   text-underline-offset: 3px;
 }
 
-.account-form-links button:hover {
+.account-form-links :is(button, a):hover {
   color: var(--ink);
 }
 

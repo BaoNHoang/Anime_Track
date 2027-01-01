@@ -32,10 +32,9 @@ public anime catalog and optional Supabase sync.
 Users browse seasonal, upcoming, historical, studio, and family collections;
 search the catalog; maintain an ordered set of profile favorites; update
 individual episode progress and optional watch dates; and occasionally import
-a MyAnimeList XML export. Active titles return to a compact Continue watching
-queue on Home with the next unwatched episode identified.
-They can also open catalog-supplied legal streaming destinations for a selected
-region and opt individual browsers into account-level release alerts.
+a MyAnimeList XML export. Watch Calendar and Profile offer quick episode
+logging. Users can open catalog-supplied streaming links and opt individual
+browsers into account-level release alerts.
 
 ## Capabilities and Constraints
 
@@ -44,8 +43,8 @@ region and opt individual browsers into account-level release alerts.
 - Streaming links are catalog-supplied official destinations. Provider catalog
   access, territories, and sub/dub support must not be guessed by Banime.
 - Profile favorites are bounded local data with optional authenticated sync.
-- Cloud accounts support phishing-resistant passkey sign-in and controls to
-  remove enrolled passkeys or revoke every other device session.
+- Cloud accounts support email or username sign-in, Google sign-in, account
+  deletion, and revocation of other device sessions.
 - Existing light and dark themes must remain available.
 - The user requested a modern, simple redesign with transitioning background
   images, without visual clutter or heavyweight runtime dependencies.
