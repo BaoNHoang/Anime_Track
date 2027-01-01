@@ -22,7 +22,9 @@ append without reshuffling earlier stories. **View anime** opens the existing
 details drawer for library controls.
 
 Story links open the original publisher, and trailers open their
-catalog-supplied video destination.
+catalog-supplied video destination. Catalog material and linked reporting
+remain subject to the rights of their respective owners. See the
+[Tenrai terms](https://tenrai.org/terms) for third-party content conditions.
 
 ## Reading release dates
 
